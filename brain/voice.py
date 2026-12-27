@@ -6,7 +6,8 @@ kept on disk, so each one is only paid for once.
 import hashlib, json, os, re, subprocess, threading, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-HERE = os.environ.get("SL_DATA", "/home/sprite/data") + "/voice"
+DATA = os.environ.get("SL_DATA") or ("/tmp/sore-loser-data" if os.environ.get("SL_LOCAL") == "1" else "/home/sprite/data")
+HERE = DATA + "/voice"
 MODEL = os.environ.get("SL_VOICE", "aura-2-draco-en")
 _gateway, _locks, _guard = [None], {}, threading.Lock()
 

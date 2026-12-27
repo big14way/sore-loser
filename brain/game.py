@@ -8,7 +8,7 @@ from sprites import SpriteError
 MAX_CHEATS = 3
 STRIKES = 2
 FAST = os.environ.get("SL_FAST") == "1"
-DATA = os.environ.get("SL_DATA", "/home/sprite/data")
+DATA = os.environ.get("SL_DATA") or ("/tmp/sore-loser-data" if os.environ.get("SL_LOCAL") == "1" else "/home/sprite/data")
 MEMORY = threading.Lock()
 
 
