@@ -28,6 +28,6 @@ for service in http sprite.checkpoint sprite.restore; do
     --source-label sl-brain --target-label sl-board --description "Sore Loser: $service on a board" >/dev/null
 done
 
-send "$brain" "brain web"
+send "$brain" "brain web tests"
 serve "$brain" env PYTHONUNBUFFERED=1 SL_BOARDS="$boards" python3 /home/sprite/app/brain/server.py
 sp url -o "$FLY_ORG" "$brain"

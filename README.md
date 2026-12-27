@@ -16,7 +16,7 @@ Sore Loser is an agent on a Fly Sprite who plays four in a row against you, and 
 | At least one connector | Deepgram, for his voice and for hearing you shout. See [What runs where](#what-runs-where) |
 | Built during Hack-mas | First commit on 27 December 2026 |
 | A demo | The link above, with nothing to install or connect. The first cheat comes by your third disc |
-| Proof that the cheat is real | The receipt in the game, and [six measured rewinds](#measured-on-the-live-sprites) |
+| Proof that the cheat is real | The receipt in the game, and [ten measured rewinds](#measured-on-the-live-sprites) |
 
 ## Try it in one minute
 
@@ -37,7 +37,9 @@ He does what anyone does in a video game they hate losing: he saves before his t
 3. If he hates your answer, he restores the checkpoint. The board's computer restarts from the older disk, so his disc and yours were never played.
 4. He takes his turn again in a different column, after looking further ahead than he does when he plays fair.
 
-The board has no undo button and no idea that this happened. Its program knows the rules of four in a row and writes one file. The file goes back because the disk goes back.
+The board has no idea that this happened. Its program knows the rules of four in a row and writes one file. The file goes back because the disk goes back.
+
+Putting things right is different. When you catch him, the referee sends the true list of moves to the board (`/replay` in `board/board.py`). He never uses that to cheat, and the receipt shows the restart that proves it.
 
 The receipt is made from what happened, not from a script: the checkpoint's name, when it was saved and restored, how long the board took to come back, how many discs were on its disk before and after, and its boot id, which changes because it really did restart.
 
@@ -60,17 +62,19 @@ Two boards mean two people can play at once, and a rewind on one does not touch 
 
 ## Measured on the live Sprites
 
-Six rewinds in a row, started from his Sprite, on 27 December 2026:
+Ten rewinds in a row on 27 December 2026, started from his Sprite with [`tests/measure_rewinds.py`](tests/measure_rewinds.py). Each save was used twice, because he sometimes goes back to the same one again.
 
 | | |
 | - | - |
-| Your disc gone and the earlier one kept | 6 of 6 |
-| Time to save | 0.3 to 1.2 s |
-| Time from starting the rewind to the board answering again | 2.2 to 2.7 s |
+| Your disc gone and the earlier one kept | 10 of 10 |
+| Time to save | 0.3 to 0.6 s |
+| Time from starting the rewind to the board answering again | 2.4 to 2.9 s |
+
+The slowest rewind seen in a real game so far took 3.8 s. Every receipt prints its own time.
 
 ## Run it yourself
 
-On a laptop you need only Python 3. Folders stand in for Sprites, and he has no voice.
+On a laptop you need only Python 3. Folders stand in for Sprites, and he has no voice. Press Ctrl-C to stop.
 
 ```sh
 git clone https://github.com/big14way/sore-loser && cd sore-loser

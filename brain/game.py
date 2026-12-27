@@ -139,6 +139,7 @@ class Game:
         """If anything breaks, the referee puts the true game back."""
         try:
             self.pending = None
+            self.saves.clear()  # older saves no longer match, so no cheating until he saves again
             view = self.referee()
             if view["winner"] or view["full"]:
                 return self.finish(view)
@@ -227,7 +228,7 @@ class Game:
             "boot_before": old_boot, "boot_after": view["boot"], "disk_before": len(before), "disk_after": len(before) - 2,
             "your_disc": gone[1], "his_first": gone[0], "his_second": self.moves[-1]}
         self.cheats.append(self.pending)
-        self.saves.pop()  # that save now has a different future; he makes a new one next turn
+        # The save stays: it is still the board just before this turn, so he can go back to it again.
         if view["winner"] or view["full"]:
             return self.finish(view)
         self.phase = "you"

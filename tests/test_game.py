@@ -8,6 +8,17 @@ import engine, sprites
 from game import Game, memories
 
 BOARD = None
+FAILED = []
+_recover = Game.recover
+
+
+def noted_recover(self):
+    """A turn that breaks is put right for the player, but it must fail the tests."""
+    FAILED.append(self.id)
+    _recover(self)
+
+
+Game.recover = noted_recover
 
 
 def setUpModule():
@@ -46,7 +57,32 @@ def play_until_cheat(g):
     return g.pending
 
 
-class Cheating(unittest.TestCase):
+class NoBrokenTurns(unittest.TestCase):
+    def setUp(self):
+        FAILED.clear()
+
+    def tearDown(self):
+        self.assertEqual(FAILED, [], "a turn broke and had to be recovered")
+
+
+class Cheating(NoBrokenTurns):
+    def test_he_can_rewind_the_turn_he_replayed(self):
+        """You win on the very next move after a cheat, so he goes back to the same save again."""
+        seen = 0
+        for _ in range(40):
+            g = sit()
+            while g.phase == "you" and not seen:
+                cheats = len(g.cheats)
+                fresh = g.pending
+                g.your_move(best(g)); wait(g)
+                if fresh and len(g.cheats) > cheats:
+                    self.assertEqual(g.cheats[-1]["checkpoint"], fresh["checkpoint"])
+                    self.assertEqual(g.cheats[-1]["disk_before"] - g.cheats[-1]["disk_after"], 2)
+                    seen += 1
+            if seen:
+                return
+        self.fail("it never came up in 40 games")
+
     def test_first_cheat_comes_by_your_third_move_and_is_a_real_restore(self):
         g = sit()
         proof = play_until_cheat(g)
@@ -94,7 +130,7 @@ class Cheating(unittest.TestCase):
         self.fail("never caught him twice in 12 games")
 
 
-class ManyGames(unittest.TestCase):
+class ManyGames(NoBrokenTurns):
     def test_random_games_always_finish_and_the_board_agrees(self):
         ends = {}
         for seed in range(25):
