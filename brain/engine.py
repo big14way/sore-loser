@@ -81,7 +81,7 @@ def rate_moves(moves, me, depth=4):
     return out
 
 
-def choose(moves, me="him", depth=2, slack=9, avoid=None):
+def choose(moves, me="him", depth=2, slack=24, avoid=None):
     """Best column, with a little sloppiness so he can be beaten."""
     rated = rate_moves(moves, me, depth)
     if avoid in rated and len(rated) > 1:

@@ -1,7 +1,8 @@
 """One game against him: his turns, his cheating, and the referee who can prove it."""
-import json, os, queue, random, secrets, threading, time
+import json, os, queue, random, re, secrets, threading, time
+from concurrent.futures import ThreadPoolExecutor
 
-import engine, voice
+import engine, mind, voice
 from lines import Script, script_for
 from sprites import SpriteError
 
@@ -10,6 +11,9 @@ STRIKES = 2
 FAST = os.environ.get("SL_FAST") == "1"
 DATA = os.environ.get("SL_DATA") or ("/tmp/sore-loser-data" if os.environ.get("SL_LOCAL") == "1" else "/home/sprite/data")
 MEMORY = threading.Lock()
+THINKING = ThreadPoolExecutor(8)
+TALKS = 15                  # times you can talk to him in one game
+ACCUSED = re.compile(r"\b(you|you're|you are|he|he's)\b[^.?!]{0,20}\bcheat(ed|er|ing|s)?\b|^\W*cheat(er|ing)?\b", re.I)
 
 
 def pause(seconds):
@@ -46,12 +50,16 @@ class Game:
         self.pending = None      # the cheat you could catch right now
         self.cheats, self.missed, self.false = [], [], 0
         self.strikes = 0
+        self.missed_now = False  # you have just let one go
         self.phase = "you"       # you | him | dark | over
         self.result = None
         self.line = None
         self.touched = time.time()
         self.boot = None
         self.last_line = None
+        self.said = []           # the last few things said across the table
+        self.talks, self.answering = 0, False
+        self.memory = None       # what he remembers about you from before
 
     # --- telling the page -------------------------------------------------
     def snapshot(self):
@@ -66,8 +74,10 @@ class Game:
     def show(self):
         self.tell("state", **self.snapshot())
 
-    def say(self, kind):
-        line = self.script.pick(kind)
+    def say(self, kind, own=None):
+        """Say his own words if he has any, or a line from the script."""
+        line = {"kind": kind, **own} if own else self.script.pick(kind)
+        self.said.append(("You", line["text"]))
         self.last_line = {**line, "voice": voice.key(line["text"])}
         threading.Thread(target=voice.speak, args=(line["text"],), daemon=True).start()
         self.tell("say", **self.last_line)
@@ -80,6 +90,42 @@ class Game:
             q.put({"type": "say", **self.last_line})
         return q
 
+    # --- what he knows ----------------------------------------------------
+    def history(self):
+        me = self.memory
+        if not me:
+            return "You have never met this player before."
+        last = {"you": "they beat you", "caught": "they caught you cheating twice", "him": "you beat them"}.get(me["last"], "nobody won")
+        text = f"You have played {me['games']} time{'s' if me['games'] != 1 else ''} before. Last time {last}."
+        if me.get("last_missed"):
+            text += " You cheated last time and they did not notice. Hint at it, do not say it."
+        return text + (f" You wrote this down about them: {me['grudge']}" if me.get("grudge") else "")
+
+    def table(self, hates=None):
+        """The game as he sees it, in words."""
+        stacks = engine.Position(self.moves).g
+        rows = [" ".join({"you": "P", "him": "M"}.get(s[r], ".") if r < len(s) else "." for s in stacks)
+                for r in reversed(range(engine.ROWS))]
+        out = [f"The player's name is {self.name}. {self.history()}",
+               "The board now, columns 1 to 7 from left to right (M = my disc, P = the player's disc):", *rows]
+        mine = [m for m in self.moves if m["who"] == "you" and m["col"] is not None]
+        if mine:
+            out.append(f"The player's last disc went in column {mine[-1]['col'] + 1}.")
+        if hates:
+            out.append({"win": "That disc makes four in a row for them. You have lost unless you rewind.",
+                        "threat": "That disc means they can make four in a row next turn unless you stop it.",
+                        "good": "That was the best move they had. Annoying."}[hates])
+        caught = [c for c in self.cheats if c not in self.missed and c is not self.pending]
+        out.append(f"This game you have rewound {len(self.cheats)} time(s): caught {len(caught)}, never noticed {len(self.missed)}. They have wrongly accused you {self.false} time(s).")
+        if self.pending:
+            p = self.pending
+            out.append(f"SECRET: you have just rewound. Their disc in column {p['your_disc']['col'] + 1} is gone and yours moved from column {p['his_first']['col'] + 1} to column {p['his_second']['col'] + 1}. They have not accused you yet.")
+        else:
+            out.append("You have done nothing wrong since their last turn.")
+        if self.said:
+            out.append("Said so far:\n" + "\n".join(f"{'Player' if who == 'Player' else 'Me'}: {text}" for who, text in self.said[-8:]))
+        return "\n".join(out)
+
     # --- the game ---------------------------------------------------------
     def take(self, view):
         self.moves, self.line, self.boot = view["moves"], view["line"], view["boot"]
@@ -88,6 +134,7 @@ class Game:
     def start(self):
         self.take(self.board.call("/new", {"game": self.id}))
         me = memories().get(self.player)
+        self.memory = me
         if not me:
             kind = "hello_new"
         else:
@@ -98,7 +145,11 @@ class Game:
         threading.Thread(target=self.greet, args=(kind,), daemon=True).start()
 
     def greet(self, kind):
-        self.say(kind)
+        own = None
+        if self.memory:
+            own = mind.greeting(self.name, self.history())
+        if self.phase != "over":
+            self.say(kind, own)
         voice.rehearse(script_for(self.name))
 
     def place(self, who, col):
@@ -124,7 +175,7 @@ class Game:
         if self.pending:
             self.missed.append(self.pending)
             self.pending = None
-            self.sniggers = True
+            self.missed_now = True
             self.keep_truth()
 
     def guard(self, step, *args):
@@ -153,37 +204,54 @@ class Game:
             self.phase, self.result = "over", {"who": "nobody", "why": "broken"}
         self.show()
 
-    def wants_to_cheat(self, how):
+    def allowed(self, how):
+        """What the rules of the game let him do this turn."""
         yours = sum(m["who"] == "you" and m["col"] is not None for m in self.moves)
-        if not self.saves or len(self.cheats) >= MAX_CHEATS or yours < 2:
-            return False
-        if how == "win":
-            return True
-        if not self.cheats:                       # the first one always comes early
-            return bool(how) or yours >= 3
-        since = yours - self.cheats[-1]["your_move"]
-        return how == "threat" and since >= 2 and self.rng.random() < 0.7
+        can = bool(self.saves) and len(self.cheats) < MAX_CHEATS and yours >= 2
+        if can and (how == "win" or (not self.cheats and yours >= 3)):
+            return ["rewind"]                     # he never takes a loss, and the first cheat comes early
+        choices = ["play"]
+        if self.cheats:
+            choices.append("bluff")
+        if can and how and (not self.cheats or yours - self.cheats[-1]["your_move"] >= 2):
+            choices.append("rewind")
+        return choices
+
+    def on_instinct(self, how, choices):
+        """What he does when his mind is not connected or takes too long."""
+        if "rewind" in choices and (not self.cheats or (how == "threat" and self.rng.random() < 0.7)):
+            return "rewind"
+        return "bluff" if "bluff" in choices and self.rng.random() < 0.18 else "play"
 
     def his_turn(self, view):
         how = engine.how_good(self.moves)
-        if self.wants_to_cheat(how):
-            return self.cheat(how)
-        if view["winner"] or view["full"]:
+        over = view["winner"] or view["full"]
+        choices = self.allowed(how)
+        if over and choices != ["rewind"]:
             return self.finish(view)
-        sniggers, self.sniggers = getattr(self, "sniggers", False), False
-        if sniggers:
+        if choices == ["rewind"]:                 # no choice to make, so he thinks of an excuse in the dark
+            return self.cheat(how, THINKING.submit(mind.decide, self.table(how), choices, 7))
+        talked = self.said and self.said[-1][0] == "Player"
+        plan = mind.decide(self.table(how), choices) if how or talked or self.missed_now else None
+        do = plan["action"] if plan else self.on_instinct(how, choices)
+        if do == "rewind":
+            return self.cheat(how, plan)
+        if plan and do == "play":
+            self.say("think", plan)
+        elif self.missed_now:
             self.say("got_away")
         elif how == "threat":
             self.say("worried")
         elif self.rng.random() < 0.45:
             self.say("think")
+        self.missed_now = False
         self.save_first()
         pause(0.9)
         view = self.place("him", engine.choose(self.moves))
         if view["winner"] or view["full"]:
             return self.finish(view)
-        if self.cheats and not sniggers and self.rng.random() < 0.18:
-            self.bluff()
+        if do == "bluff":
+            self.bluff(plan)
         self.phase = "you"
         self.show()
 
@@ -194,15 +262,17 @@ class Game:
         self.board.save(name)
         self.saves.append({"id": name, "at": time.time(), "moves": len(self.moves)})
 
-    def bluff(self):
+    def bluff(self, plan=None):
         """A real flicker with nothing behind it."""
         self.phase = "dark"
         self.show()
         pause(1.5)
-        self.say("bluff")
+        self.say("bluff", plan)
 
-    def cheat(self, how):
+    def cheat(self, how, plan=None):
+        """Go back. The plan holds his private thought and his excuse, and may still be on its way."""
         save = self.saves[-1]
+        self.missed_now = False
         before = list(self.moves)
         if how == "win":
             self.show()
@@ -221,19 +291,55 @@ class Game:
         old = gone[0]["col"]
         # He has seen your answer, so he tries his turn again somewhere better.
         view = self.take(self.board.call("/move", {"game": self.id, "who": "him",
-                         "col": engine.choose(self.moves, depth=5, slack=0, avoid=old)}))
+                         "col": engine.choose(self.moves, depth=3, slack=0, avoid=old)}))
         self.pending = {
             "how": how, "your_move": sum(m["who"] == "you" and m["col"] is not None for m in before),
             "checkpoint": save["id"], "saved_at": save["at"], "restored_at": at, "seconds": seconds,
             "boot_before": old_boot, "boot_after": view["boot"], "disk_before": len(before), "disk_after": len(before) - 2,
             "your_disc": gone[1], "his_first": gone[0], "his_second": self.moves[-1]}
+        if hasattr(plan, "result"):
+            plan = plan.result()
+        if plan:
+            self.pending["thought"] = plan["thought"]
         self.cheats.append(self.pending)
         # The save stays: it is still the board just before this turn, so he can go back to it again.
         if view["winner"] or view["full"]:
             return self.finish(view)
+        if plan:
+            voice.speak(plan["text"])             # have the excuse ready before the lights come back
         self.phase = "you"
         self.show()
-        self.say("excuse_win" if how == "win" else "excuse")
+        self.say("excuse_win" if how == "win" else "excuse", plan)
+
+    # --- talking ----------------------------------------------------------
+    def hear(self, words):
+        """You said something to him. An accusation counts as one; anything else gets an answer."""
+        words = re.sub(r"\s+", " ", str(words)).strip()[:200]
+        if not words:
+            return "nothing"
+        with self.lock:
+            if self.phase != "you":
+                raise ValueError("wait until it is your turn")
+            self.touched = time.time()
+            if ACCUSED.search(words) and "?" not in words and not re.match(r"\W*(did|do|are|have|were|why|how)\b", words, re.I):
+                self.said.append(("Player", words))
+                self.accuse()
+                return "accused"
+            if self.answering or self.talks >= TALKS:
+                return "ignored"
+            self.said.append(("Player", words))
+            self.talks, self.answering = self.talks + 1, True
+            table = self.table()
+        threading.Thread(target=self.answer, args=(table, words), daemon=True).start()
+        return "answering"
+
+    def answer(self, table, words):
+        try:
+            own = mind.reply(table, words)
+            if self.phase == "you":
+                self.say("talk", own)
+        finally:
+            self.answering = False
 
     def referee(self):
         """Put the board back to what really happened."""
@@ -314,3 +420,11 @@ class Game:
                 me[who] += 1
             me.update(name=self.name, last="caught" if why == "caught" else who, last_missed=len(self.missed))
         memories(remember)
+        ending = {"caught": "They caught you cheating twice, so they won.", "you": "They beat you.", "him": "You won."}.get(
+            "caught" if why == "caught" else who, "Nobody won.")
+        threading.Thread(target=self.hold_a_grudge, args=(f"{self.table()}\n{ending}",), daemon=True).start()
+
+    def hold_a_grudge(self, table):
+        note = mind.grudge(table)
+        if note:
+            memories(lambda book: book[self.player].update(grudge=note))

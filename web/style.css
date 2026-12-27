@@ -45,10 +45,14 @@ body[data-mood=winning] .him{animation:hop .4s 5}
 .controls[hidden]{display:none}
 .turn{margin:0;width:150px;text-align:right}.strikes{margin:0;width:150px}
 button{font:inherit;color:inherit}
-.accuse,.shout,.door button,.receipt button{font-family:"Lilita One",sans-serif;font-weight:400;border:0;border-radius:14px;cursor:pointer;padding:10px 22px;font-size:20px;background:var(--you);color:var(--ink);box-shadow:0 5px 0 #a87c0b}
+.accuse,.talk button,.door button,.receipt button{font-family:"Lilita One",sans-serif;font-weight:400;border:0;border-radius:14px;cursor:pointer;padding:10px 22px;font-size:20px;background:var(--you);color:var(--ink);box-shadow:0 5px 0 #a87c0b}
 .accuse{background:var(--him);color:#fff;font-size:26px;box-shadow:0 6px 0 #8b2012}
-.accuse:active,.shout:active,.door button:active{transform:translateY(4px);box-shadow:0 1px 0 #0006}
-.accuse:disabled,.shout:disabled{filter:saturate(.25) brightness(.8);cursor:default}
+.accuse:active,.talk button:active,.door button:active{transform:translateY(4px);box-shadow:0 1px 0 #0006}
+.accuse:disabled,.talk button:disabled{filter:saturate(.25) brightness(.8);cursor:default}
+.controls{flex-wrap:wrap}.talk{flex:0 0 100%;display:flex;justify-content:center;gap:10px}
+.talk input{flex:0 1 430px;border-width:0;padding:9px 16px;background:var(--paper);color:var(--ink)}.talk input:disabled{opacity:.6}
+.talk .on{background:#fff;animation:hear 1s infinite alternate}@keyframes hear{to{background:#ffd9d0}}
+.slip .why q{font-weight:700}
 .mute{position:fixed;top:12px;right:12px;background:#0004;border:0;border-radius:10px;padding:7px 12px;cursor:pointer;z-index:3}
 /* lights out: only his eyes */
 body:after{content:"";position:fixed;inset:0;background:#030504;opacity:0;pointer-events:none;z-index:1}
@@ -73,5 +77,5 @@ input{flex:1;min-width:0;font:inherit;padding:10px 14px;border-radius:12px;borde
 .slip dt{white-space:nowrap}.slip dd{margin:0;overflow-wrap:anywhere}.slip .hot{color:#b3220f;font-weight:700}.slip p{margin:10px 0 0;border-top:2px dashed #999;padding-top:10px}
 #missed .slip{font-size:13px;margin:12px 0 0;border:1px solid #ddd}.door#end{max-height:92dvh;overflow:auto}.row{margin-top:18px}
 @media(max-width:1180px){.frame.b{display:none}}
-@media(max-width:760px){.frame{display:none}.him{width:min(200px,25vh);margin-right:42vw}.bubble{max-width:44vw;font-size:15px;padding:9px 12px}.controls{flex-wrap:wrap;gap:8px 14px}.turn,.strikes{width:auto;flex:1 1 40%;order:-1;font-size:15px}.turn{text-align:left}.strikes{text-align:right}.accuse{flex:1}:root{--cell:min(13vw,7.6vh)}.mute{font-size:13px}}
+@media(max-width:760px){.frame{display:none}.him{width:min(200px,25vh);margin-right:42vw}.bubble{max-width:44vw;font-size:15px;padding:9px 12px}.controls{gap:8px 14px}.turn,.strikes{width:auto;flex:1 1 40%;order:-1;font-size:15px}.turn{text-align:left}.strikes{text-align:right}.accuse{flex:1}:root{--cell:min(13vw,7.6vh)}.mute{font-size:13px}}
 @media(prefers-reduced-motion:reduce){*,*:after{animation-duration:.01s!important;animation-iteration-count:1!important}}

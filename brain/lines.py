@@ -63,6 +63,12 @@ LINES = {
     "he_wins": [("winning", "Four in a row! Did you see that? Pure skill. Nothing else. Please don't check anything.")],
     "he_wins_dirty": [("winning", "I win! Fair and square, {name}. Well. Square, anyway.")],
     "draw": [("grumpy", "A draw. So we both lose. But you lose more.")],
+    "talk": [
+        ("smug", "I heard you. I'm choosing not to answer. That's called dignity."),
+        ("innocent", "No further questions. My lawyer is also a computer."),
+        ("grumpy", "Less talking, more losing."),
+        ("innocent", "I don't know what you mean, and I didn't do it."),
+    ],
     "hurry": [("grumpy", "Any day now, {name}. I could reheat soup in here.")],
 }
 

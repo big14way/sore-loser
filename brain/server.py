@@ -4,7 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import sprites, voice
+import mind, sprites, voice
 from game import Game
 from lines import script_for
 
@@ -80,7 +80,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.events(find(ask.get("game"), ask.get("token")))
             if url.path == "/api/room":
                 return self.reply(200, {"tables": len(TABLES), "busy": sum(busy(g) for _, g in TABLES),
-                                        "voice": bool(voice.gateway())})
+                                        "voice": bool(voice.gateway()), "mind": bool(mind.gateway())})
             m = re.fullmatch(r"/voice/([0-9a-f]{20})\.mp3", url.path)
             if m:
                 return self.sound(m[1])
@@ -139,10 +139,7 @@ class Handler(BaseHTTPRequestHandler):
                 ask = {k: v[0] for k, v in parse_qs(url.query).items()}
                 game = find(ask.get("game"), ask.get("token"))
                 heard = voice.listen(self.body(600_000), self.headers.get("Content-Type")) or ""
-                shouted = bool(re.search(r"\b(cheat|cheater|cheated|cheating|liar)\b", heard, re.I))
-                if shouted:
-                    game.accuse()
-                return self.reply(200, {"heard": heard[:120], "accused": shouted})
+                return self.reply(200, {"heard": heard[:200], "result": game.hear(heard)})
             ask = json.loads(self.body() or b"{}")
             if not isinstance(ask, dict):
                 raise ValueError("bad request")
@@ -158,6 +155,8 @@ class Handler(BaseHTTPRequestHandler):
                 game.your_move(ask.get("col"))
             elif url.path == "/api/accuse":
                 game.accuse()
+            elif url.path == "/api/say":
+                return self.reply(200, {"result": game.hear(ask.get("words", ""))})
             else:
                 return self.reply(404, {"error": "no such thing"})
             self.reply(200, {"ok": True})

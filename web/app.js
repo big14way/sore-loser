@@ -82,7 +82,8 @@ function show(next) {
   state = next; restoring = false;
   document.body.dataset.phase = next.phase;
   $("turn").textContent = { you: "Your turn", him: "He's thinking", dark: "Power cut", over: "Game over" }[next.phase];
-  $("accuse").disabled = $("shout").disabled = next.phase !== "you";
+  $("accuse").disabled = $("words").disabled = next.phase !== "you";
+  $("shout").disabled = next.phase !== "you" && !recording;
   $("strikes").textContent = `Caught ${next.strikes} of 2`;
   if (next.phase === "over") setTimeout(finish, 2600);
 }
@@ -99,7 +100,8 @@ function slip(p, title, verdict) {
     ["Discs", `${p.disk_before} on disk before, ${p.disk_after} after`],
     ["Boot", `${p.boot_before} before, ${p.boot_after} after`],
     [clock(p.his_second.at), `He plays ${col(p.his_second)} instead`]];
-  return `<div class="slip"><h3>${title}</h3><dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl>${verdict ? `<p>${verdict}</p>` : ""}</div>`;
+  const why = document.createElement("q"); why.textContent = p.thought || "";
+  return `<div class="slip"><h3>${title}</h3><dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl>${p.thought ? `<p class="why">What he was thinking: ${why.outerHTML}</p>` : ""}${verdict ? `<p>${verdict}</p>` : ""}</div>`;
 }
 function proof(e) {
   restoring = true;
@@ -123,12 +125,12 @@ function finish() {
 $("again").onclick = () => { $("end").close(); sit(); };
 
 /* ---- talking to him ---- */
-async function post(what, extra = {}) {
-  if (what !== "sit") document.querySelectorAll(".col").forEach(b => b.disabled = true);
+async function post(what, extra = {}, lock = true) {
+  if (what !== "sit" && lock) document.querySelectorAll(".col").forEach(b => b.disabled = true);
   const r = await fetch(`/api/${what}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...seat, ...extra }) }).catch(() => null);
   const body = r ? await r.json().catch(() => ({})) : {};
   if (r?.status === 404 && what !== "sit") return leave("Your seat was given away. Sit down again to play.");
-  if (!r?.ok && what !== "sit") draw(state, true);
+  if (!r?.ok && what !== "sit" && lock) draw(state, true);
   return { ok: !!r?.ok, ...body };
 }
 function leave(why) { feed?.close(); seat = null; $("end").close(); $("receipt").close(); $("note").textContent = why; if (!$("door").open) $("door").showModal(); }
@@ -169,19 +171,49 @@ $("sit").onsubmit = e => {
 };
 $("accuse").onclick = () => { $("accuse").disabled = true; post("accuse"); };
 $("mute").onclick = () => { muted = !muted; voice.pause(); $("mute").textContent = muted ? "Sound off" : "Sound on"; $("mute").setAttribute("aria-pressed", muted); };
+
+/* ---- saying things to him ---- */
+const HINTS = ["Where did my disc go?", "Are you nervous?", "You look worried.", "Is that your best move?", "Why did the lights go out?"];
+let hint = 0, recording = null;
+function idleWords() { $("words").placeholder = `Say something, like “${HINTS[hint++ % HINTS.length]}”`; }
+function answered(r, words) {
+  if (r?.result === "accused" || r?.result === "answering") $("words").placeholder = `You: ${words}`;
+  else { idleWords(); if (r?.result === "nothing") { $("bubble").textContent = "Speak up. I can't hear you."; $("bubble").hidden = false; } }
+}
+$("words").oninput = () => { $("send").hidden = !$("words").value.trim(); };
+$("talk").onsubmit = async e => {
+  e.preventDefault();
+  const words = $("words").value.trim();
+  if (!words || state.phase !== "you") return;
+  $("words").value = ""; $("send").hidden = true;
+  answered(await post("say", { words }, false), words);
+};
 $("shout").onclick = async () => {
+  if (recording) return recording.stop();
   const b = $("shout"); let mic;
   try { mic = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { b.hidden = true; return; }
-  voice.pause(); b.disabled = true; b.textContent = "Now! Shout “You cheated!”";
-  const rec = new MediaRecorder(mic), parts = [];
+  voice.pause(); talk(false);
+  const rec = recording = new MediaRecorder(mic), parts = [];
+  b.textContent = "Listening…"; b.classList.add("on");
+  // Stop by itself once you have said something and gone quiet.
+  const ear = ctx.createAnalyser(), wave = new Float32Array(1024), from = Date.now();
+  ctx.createMediaStreamSource(mic).connect(ear); let loud = 0;
+  const watch = setInterval(() => {
+    ear.getFloatTimeDomainData(wave);
+    const level = Math.sqrt(wave.reduce((n, x) => n + x * x, 0) / wave.length), now = Date.now();
+    if (level > .02) loud = now;
+    if ((loud && now - loud > 1000) || now - from > (loud ? 8000 : 5000)) { if (rec.state === "recording") rec.stop(); }
+  }, 100);
   rec.ondataavailable = e => parts.push(e.data);
   rec.onstop = async () => {
-    mic.getTracks().forEach(t => t.stop());
+    clearInterval(watch); recording = null; mic.getTracks().forEach(t => t.stop());
+    b.classList.remove("on"); b.textContent = "One moment…"; b.disabled = true;
     const r = await fetch(`/api/listen?${new URLSearchParams(seat)}`, { method: "POST", headers: { "Content-Type": rec.mimeType }, body: new Blob(parts) }).then(r => r.json()).catch(() => ({}));
-    b.textContent = "Or shout “You cheated!”"; b.disabled = state.phase !== "you";
-    if (!r.accused) { $("bubble").textContent = r.heard ? `"${r.heard}"? That's not an accusation. The words are "you cheated".` : "Speak up. I can't hear you."; $("bubble").hidden = false; }
+    b.textContent = "Talk to him"; b.disabled = state.phase !== "you";
+    answered(r, r.heard);
   };
-  rec.start(); setTimeout(() => rec.stop(), 2500);
+  rec.start();
 };
+idleWords();
 $("door").oncancel = $("end").oncancel = e => e.preventDefault();
 mood("smug"); $("door").showModal();
