@@ -9,6 +9,7 @@ from game import Game
 
 WEB = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web"))
 IDLE = 150          # seconds before an abandoned table is given away
+GONE = 15           # seconds before a table is free after its player closes the page
 HELLO = threading.Lock()
 TABLES = []         # [board, game or None]
 
@@ -16,7 +17,7 @@ TABLES = []         # [board, game or None]
 def busy(game):
     if game is None or game.phase == "over":
         return False
-    return time.time() - game.touched < IDLE
+    return time.time() - game.touched < (IDLE if game.watchers else GONE)
 
 
 def seat(player, name):
@@ -24,7 +25,7 @@ def seat(player, name):
         mine = [t for t in TABLES if t[1] and t[1].player == player]
         free = mine + [t for t in TABLES if not busy(t[1])]
         if not free:
-            soonest = min(IDLE - (time.time() - t[1].touched) for t in TABLES)
+            soonest = min((IDLE if t[1].watchers else GONE) - (time.time() - t[1].touched) for t in TABLES)
             raise BlockingIOError(max(5, int(soonest)))
         table = free[0]
         old = table[1]
@@ -56,7 +57,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
-        self.wfile.write(data)
+        if self.command != "HEAD":
+            self.wfile.write(data)
 
     def body(self, limit=4096):
         size = int(self.headers.get("Content-Length") or 0)
@@ -64,6 +66,9 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection = True
             raise ValueError("too big")
         return self.rfile.read(size)
+
+    def do_HEAD(self):
+        self.page(urlparse(self.path).path)
 
     def do_GET(self):
         url = urlparse(self.path)
@@ -152,7 +157,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(404, {"error": "no such thing"})
             self.reply(200, {"ok": True})
         except BlockingIOError as e:
-            self.reply(503, {"error": "both tables are taken", "wait": e.args[0]})
+            self.reply(503, {"error": "every table is taken", "wait": e.args[0]})
         except LookupError as e:
             self.reply(404, {"error": str(e)})
         except (ValueError, TypeError) as e:

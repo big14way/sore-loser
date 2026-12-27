@@ -64,7 +64,7 @@ function draw(next, wasDark) {
     [...b.children].forEach((h, r) => {
       const who = now[c][r], had = old[c][r];
       if (who === had && (h.firstChild || !who)) return;
-      h.innerHTML = who ? `<i class="disc ${who}" style="--fall:${ROWS - r}"></i>` : "";
+      h.innerHTML = who ? `<i class="disc ${who === "you" ? "you" : "his"}" style="--fall:${ROWS - r}"></i>` : "";
       if (who && !wasDark && next.phase !== "dark") { h.firstChild.classList.add(restoring ? "back" : "drop"); if (!restoring) setTimeout(clack, 90 + (ROWS - r) * 50); }
     });
     b.disabled = next.phase !== "you" || now[c].length >= ROWS;
@@ -137,14 +137,18 @@ async function sit() {
   hasVoice = (await fetch("/api/room").then(r => r.json()).catch(() => ({}))).voice;
   const name = $("name").value.trim();
   const r = await post("sit", { name, player });
-  if (!r.ok) return leave(r.wait ? `Both tables are taken. Try again in about ${r.wait} seconds.` : "He isn't answering. Try again in a moment.");
+  if (!r.ok) return leave(r.wait ? `Someone else is playing him. Try again in about ${r.wait} seconds.` : "He isn't answering. Try again in a moment.");
   seat = { game: r.game, token: r.token };
   $("door").close(); $("controls").hidden = false; $("shout").hidden = !(hasVoice && navigator.mediaDevices && window.MediaRecorder);
   state = { moves: state.moves, phase: "him" };
-  feed?.close();
+  listen();
+}
+let last, heard = 0, stalls = 0;
+function listen() {
+  feed?.close(); heard = Date.now();
   feed = new EventSource(`/api/events?${new URLSearchParams(seat)}`);
-  let last;
   feed.onmessage = m => {
+    heard = Date.now();
     const e = JSON.parse(m.data);
     if (e.type === "state") show(e);
     if (e.type === "say" && last !== e.voice + state.moves.length) { last = e.voice + state.moves.length; say(e); }
@@ -153,6 +157,10 @@ async function sit() {
   };
   feed.onerror = () => { if (feed.readyState === 2) leave("You lost your seat. Sit down again to play."); };
 }
+// If his turn goes quiet, the connection has stalled. A new one starts with the whole board.
+setInterval(() => {
+  if (seat && ["him", "dark"].includes(state.phase) && Date.now() - heard > 6000) { document.body.dataset.stalls = ++stalls; listen(); }
+}, 1000);
 $("sit").onsubmit = e => {
   e.preventDefault();
   ctx ||= new AudioContext(); voice.play().catch(() => {});
