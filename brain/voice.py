@@ -4,6 +4,7 @@ The Deepgram key lives in the connector. This Sprite never sees it. Every line i
 kept on disk, so each one is only paid for once.
 """
 import hashlib, json, os, re, subprocess, threading, urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.environ.get("SL_DATA", "/home/sprite/data") + "/voice"
 MODEL = os.environ.get("SL_VOICE", "aura-2-draco-en")
@@ -56,6 +57,13 @@ def speak(text):
             f.write(audio)
         os.replace(path(k) + ".part", path(k))
         return k
+
+
+def rehearse(texts):
+    """Record lines ahead of time, so he never pauses to find his voice."""
+    if gateway():
+        with ThreadPoolExecutor(3) as pool:
+            list(pool.map(speak, texts))
 
 
 def listen(audio, kind):

@@ -2,7 +2,7 @@
 import json, os, queue, random, secrets, threading, time
 
 import engine, voice
-from lines import Script
+from lines import Script, script_for
 from sprites import SpriteError
 
 MAX_CHEATS = 3
@@ -95,7 +95,11 @@ class Game:
             if me["last"] == "him" and me.get("last_missed"):
                 kind = "hello_missed"
         self.show()
+        threading.Thread(target=self.greet, args=(kind,), daemon=True).start()
+
+    def greet(self, kind):
         self.say(kind)
+        voice.rehearse(script_for(self.name))
 
     def place(self, who, col):
         view = self.take(self.board.call("/move", {"game": self.id, "who": who, "col": col}))

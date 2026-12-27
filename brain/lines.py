@@ -81,3 +81,15 @@ class Script:
         used.add(i)
         mood, text = LINES[kind][i]
         return {"kind": kind, "mood": mood, "text": text.replace("{name}", self.name)}
+
+
+def script_for(name=None):
+    """Every line without a name in it or, given a name, the ones he says to that person."""
+    every = [text for options in LINES.values() for _, text in options]
+    if name is None:
+        return [t for t in every if "{name}" not in t]
+    return [t.replace("{name}", name) for t in every if "{name}" in t and "hello" not in kind_of(t)]
+
+
+def kind_of(text):
+    return next(k for k, options in LINES.items() if any(t == text for _, t in options))

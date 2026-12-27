@@ -6,6 +6,7 @@ from urllib.parse import parse_qs, urlparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sprites, voice
 from game import Game
+from lines import script_for
 
 WEB = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web"))
 IDLE = 150          # seconds before an abandoned table is given away
@@ -173,6 +174,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     TABLES.extend([b, None] for b in sprites.tables())
     port = int(os.environ.get("PORT", "8080"))
+    threading.Thread(target=voice.rehearse, args=(script_for(),), daemon=True).start()
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     server.daemon_threads = True
     print(f"Sore Loser is waiting on port {port}", flush=True)
