@@ -25,6 +25,10 @@ LINES = {
         ("worried", "Did you mean to do that? You didn't mean to do that."),
         ("worried", "I don't like that. I don't like that at all."),
         ("worried", "That's a nice move. I hate it."),
+        ("worried", "Who taught you that? I want a name."),
+        ("worried", "Oh. Oh no. I mean, oh, how sweet."),
+        ("worried", "I was going to go there. That was my spot."),
+        ("worried", "Stop it. You're enjoying this."),
     ],
     "excuse": [
         ("innocent", "Ooh, power cut. Weird. Anyway! Your turn."),

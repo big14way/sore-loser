@@ -120,7 +120,7 @@ function finish() {
     : n ? `He cheated ${n === 1 ? "once" : n + " times"} and you missed it. Here ${n === 1 ? "is the receipt" : "are the receipts"}.`
     : r.caught ? "Nothing got past you." : "He played it straight, for once.";
   $("missed").innerHTML = r.missed.map((p, i) => slip(p, n > 1 ? `Cheat ${i + 1} you missed` : "What you missed")).join("");
-  $("end").showModal();
+  $("end").showModal(); $("end").scrollTop = 0;
 }
 $("again").onclick = () => { $("end").close(); sit(); };
 

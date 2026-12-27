@@ -134,15 +134,18 @@ def spoken(answer):
     return {"mood": mood if mood in MOODS else "smug", "text": text}
 
 
-def in_character(answer, hiding=False):
-    """Would he say it? He never talks like a machine and never confesses by accident."""
+ALIBI = re.compile(r"\b(bumped|knocked|nudged|shook|rattled|sneez\w*|achoo|power cut|earthquake|tremor|dra(ught|ft))\b", re.I)
+
+
+def in_character(answer, hiding=False, innocent=False):
+    """Would he say it? He never talks like a machine, never confesses by accident and never makes excuses when he has done nothing."""
     text = str(answer.get("say") or "")
-    return bool(text) and not MACHINE.search(text) and not (hiding and CONFESSION.search(text))
+    return bool(text) and not MACHINE.search(text) and not (hiding and CONFESSION.search(text)) and not (innocent and ALIBI.search(text))
 
 
 SAY = {"say": {"type": "STRING"}, "mood": {"type": "STRING", "enum": MOODS}}
 MEANING = {
-    "play": "take your turn fairly. 'say' is what you mutter about their move as you play.",
+    "play": "take your turn fairly. 'say' is what you mutter about their move as you play. The lights stay on and nothing odd happens, so make no excuses. Do not say where your own disc goes.",
     "bluff": "take your turn fairly, then flick the lights for no reason so they doubt themselves. 'say' is what you say when the lights come back.",
     "rewind": "turn back time, so their last disc was never played. 'say' is what you say when the lights come back: blame {subject} for the dark, then hurry them along. Say nothing about discs, columns or the board.",
 }
@@ -156,16 +159,20 @@ def decide(table, options, timeout=4.5, column=None):
               (f" If you take your turn fairly, your disc goes in column {column + 1}." if column is not None else "") +
               "\n'thought' is your honest private reason, in your own voice, 12 words at most. It is printed on the receipt if you are caught.")
     answer = ask(prompt, {"thought": {"type": "STRING"}, "action": {"type": "STRING", "enum": options}, **SAY}, timeout,
-                 lambda a: a.get("action") in options and in_character(a, a.get("action") == "rewind"))
+                 lambda a: a.get("action") in options and in_character(a, a.get("action") == "rewind", a.get("action") == "play")
+                 and not (a["action"] == "play" and re.search(r"\b(lights?|flicker\w*)\b", str(a["say"]), re.I)))
     line = spoken(answer)
     if not line or answer.get("action") not in options:
         return None
     return {"action": answer["action"], "thought": clean(answer.get("thought"), 110), **line}
 
 
-def reply(table, words, timeout=6):
-    """What he says back when you talk to him."""
-    return spoken(ask(f"{table}\n\nThe player just said to you: {json.dumps(words)}\nAnswer exactly what they said, in your own way. If you need something to blame, blame {random.choice(SUBJECTS)}.", SAY, timeout, lambda a: in_character(a, True)))
+def reply(table, words, hiding=False, timeout=6):
+    """What he says back when you talk to him. He only gets something to blame when he has something to hide."""
+    how = (f"If they ask what happened, blame {random.choice(SUBJECTS)}. If they ask about something else, just answer that." if hiding else
+           "You are innocent this time. If they accuse or suspect you, be deeply offended and give no excuse or explanation. If they talk about something else, just answer that.")
+    return spoken(ask(f"{table}\n\nThe player just said to you: {json.dumps(words)}\nAnswer exactly what they said, in your own way. {how}", SAY, timeout,
+                      lambda a: in_character(a, True, not hiding)))
 
 
 def grudge(table, timeout=10):

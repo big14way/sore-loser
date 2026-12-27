@@ -141,6 +141,18 @@ class Mind(unittest.TestCase):
         fake_gemini.ANSWER[0] = lambda m, p, f: {"thought": "x", "action": "rewind", "say": next(lines), "mood": "innocent"}
         self.assertEqual(mind.decide("board", ["rewind"])["text"], "A moth. Enormous. Your go.")
 
+    def test_no_talk_of_lights_on_a_fair_turn(self):
+        lines = iter(["The lights flickered but you saw that wrong.", "I have seen better moves in a nursery."])
+        fake_gemini.ANSWER[0] = lambda m, p, f: {"thought": "x", "action": "play", "say": next(lines), "mood": "smug"}
+        self.assertEqual(mind.decide("board", ["play"])["text"], "I have seen better moves in a nursery.")
+
+    def test_no_alibi_when_he_is_innocent(self):
+        lines = iter(["The cat bumped the board.", "How dare you. I am hurt."])
+        fake_gemini.ANSWER[0] = lambda m, p, f: {"say": next(lines), "mood": "angry"}
+        self.assertEqual(mind.reply("board", "Did you cheat?")["text"], "How dare you. I am hurt.")
+        fake_gemini.ANSWER[0] = lambda m, p, f: {"say": "The cat bumped the board.", "mood": "innocent"}
+        self.assertEqual(mind.reply("board", "Did you cheat?", True)["text"], "The cat bumped the board.")
+
     def test_what_he_says_is_cleaned_up(self):
         self.assertEqual(mind.clean('**No.** "Never"\n<b>'), "No. Never b")
         self.assertLessEqual(len(mind.clean("word " * 200)), 191)

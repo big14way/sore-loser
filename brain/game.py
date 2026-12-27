@@ -330,13 +330,13 @@ class Game:
                 return "ignored"
             self.said.append(("Player", words))
             self.talks, self.answering = self.talks + 1, True
-            table = self.table()
-        threading.Thread(target=self.answer, args=(table, words), daemon=True).start()
+            table, hiding = self.table(), bool(self.pending)
+        threading.Thread(target=self.answer, args=(table, words, hiding), daemon=True).start()
         return "answering"
 
-    def answer(self, table, words):
+    def answer(self, table, words, hiding):
         try:
-            own = mind.reply(table, words)
+            own = mind.reply(table, words, hiding)
             if self.phase == "you":
                 self.say("talk", own)
         finally:

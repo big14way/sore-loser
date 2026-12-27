@@ -61,7 +61,7 @@ What he does not control:
 - **Where the discs go.** A small search picks the columns.
 - **Accusations.** The referee compares the board with its own record. He has no say.
 
-A confession or a machine-sounding line is caught before he says it, and he is asked again. If Gemini is slow he is asked again after 0.9 seconds. If nothing usable comes back within a few seconds he uses a line written for him, so the game never waits for long.
+A confession, a machine-sounding line or an excuse for something he did not do is caught before he says it, and he is asked again. If Gemini is slow he is asked again after 0.9 seconds. If nothing usable comes back within a few seconds he uses a line written for him, so the game never waits for long.
 
 ## What runs where
 
@@ -91,7 +91,7 @@ Ten rewinds in a row on 27 December 2026, started from his Sprite with [`tests/m
 | Time to save | 0.3 to 0.6 s |
 | Time from starting the rewind to the board answering again | 2.4 to 2.9 s |
 
-The slowest rewind seen in a real game so far took 3.8 s. Every receipt prints its own time.
+Real games are a little slower: the rewinds timed in live play so far took 2.8 to 5.1 s. Every receipt prints its own time.
 
 ## Run it yourself
 
