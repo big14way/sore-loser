@@ -131,7 +131,7 @@ async function post(what, extra = {}) {
   if (!r?.ok && what !== "sit") draw(state, true);
   return { ok: !!r?.ok, ...body };
 }
-function leave(why) { feed?.close(); seat = null; $("note").textContent = why; if (!$("door").open) $("door").showModal(); }
+function leave(why) { feed?.close(); seat = null; $("end").close(); $("receipt").close(); $("note").textContent = why; if (!$("door").open) $("door").showModal(); }
 async function sit() {
   $("note").textContent = "Pulling up a chair…";
   hasVoice = (await fetch("/api/room").then(r => r.json()).catch(() => ({}))).voice;
@@ -153,7 +153,7 @@ function listen() {
     if (e.type === "state") show(e);
     if (e.type === "say" && last !== e.voice + state.moves.length) { last = e.voice + state.moves.length; say(e); }
     if (e.type === "proof") proof(e);
-    if (e.type === "left") leave("You sat down somewhere else, so this seat is closed.");
+    if (e.type === "left") leave("You were away for a while, so your seat was given up. Sit down again to play.");
   };
   feed.onerror = () => { if (feed.readyState === 2) leave("You lost your seat. Sit down again to play."); };
 }

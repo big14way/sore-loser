@@ -11,6 +11,7 @@ from lines import script_for
 WEB = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web"))
 IDLE = 150          # seconds before an abandoned table is given away
 GONE = 15           # seconds before a table is free after its player closes the page
+ASLEEP = 300        # seconds before an idle page is let go, so his computer can sleep
 HELLO = threading.Lock()
 TABLES = []         # [board, game or None]
 
@@ -123,6 +124,9 @@ class Handler(BaseHTTPRequestHandler):
                     if event["type"] == "left":
                         return
                 except queue.Empty:
+                    if time.time() - game.touched > ASLEEP:
+                        self.wfile.write(b'data: {"type": "left"}\n\n')
+                        return
                     self.wfile.write(b": still here\n\n")
                 self.wfile.flush()
         finally:

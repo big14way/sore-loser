@@ -3,7 +3,7 @@
 The Deepgram key lives in the connector. This Sprite never sees it. Every line is
 kept on disk, so each one is only paid for once.
 """
-import hashlib, json, os, re, subprocess, threading, urllib.request
+import hashlib, json, os, re, subprocess, threading, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.environ.get("SL_DATA", "/home/sprite/data") + "/voice"
@@ -24,6 +24,22 @@ def gateway():
     return _gateway[0]
 
 
+DAILY = {"spoken": 40_000, "heard": 300}   # letters said and shouts heard, so strangers can't run up a bill
+_spent = {}
+
+
+def afford(what, amount):
+    with _guard:
+        today = time.strftime("%Y-%m-%d")
+        if _spent.get("day") != today:
+            _spent.clear()
+            _spent.update(day=today, spoken=0, heard=0)
+        if _spent[what] + amount > DAILY[what]:
+            return False
+        _spent[what] += amount
+        return True
+
+
 def key(text):
     return hashlib.sha256(f"{MODEL}|{text}".encode()).hexdigest()[:20]
 
@@ -41,7 +57,7 @@ def speak(text):
         if os.path.exists(path(k)):
             return k
         base = gateway()
-        if not base:
+        if not base or not afford("spoken", len(text)):
             return None
         req = urllib.request.Request(f"{base}/v1/speak?model={MODEL}&encoding=mp3",
                                      data=json.dumps({"text": text}).encode(),
@@ -69,7 +85,7 @@ def rehearse(texts):
 def listen(audio, kind):
     """Deepgram speech-to-text, so you can shout at him."""
     base = gateway()
-    if not base or not re.fullmatch(r"audio/[\w.+-]+(;\s*codecs=[\w.,-]+)?", kind or ""):
+    if not base or not re.fullmatch(r"audio/[\w.+-]+(;\s*codecs=[\w.,-]+)?", kind or "") or not afford("heard", 1):
         return None
     req = urllib.request.Request(f"{base}/v1/listen?model=nova-3&smart_format=true",
                                  data=audio, headers={"Content-Type": kind})
