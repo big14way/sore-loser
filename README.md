@@ -6,7 +6,7 @@ Sore Loser is an agent on a Fly Sprite who plays four in a row against you, and 
 
 ![One cheat: your disc lands, the lights go out, your disc is gone, and the receipt shows how](docs/one-cheat.png)
 
-*Top left: you drop a yellow disc. Top right: "power cut". Bottom left: your disc is gone and his last one has moved. Bottom right: you accuse him, and the receipt prints.*
+*Top left: you drop a yellow disc. Top right: "power cut". Bottom left: your disc is gone and his last one has moved. Bottom right: you accuse him, and the receipt prints, with what he was thinking.*
 
 ## For judges
 
@@ -127,5 +127,5 @@ In the Fly dashboard, add a Gemini connector for his mind and a Deepgram connect
 - Two players at a time. A third is told how long to wait.
 - He runs on Gemini's free plan, which is sometimes busy. On a busy day more of his lines are the written ones, and a receipt for a cheat he did not think about has no thought on it.
 - The code was written with Claude Code.
-- His voice stops after 40,000 letters or 300 shouts in a day, to protect the credit it runs on. He then carries on in text.
+- His voice stops after 40,000 letters or 300 spoken messages in a day, to protect the credit it runs on. He then carries on in text.
 - He keeps your first name and results on his disk. What you say out loud goes to Deepgram to be turned into words, and the recording is not kept. Your words and first name go to Gemini, and on the free plan Google may use them to improve its products. The one sentence he writes about you stays on his disk.
