@@ -172,14 +172,14 @@ $("mute").onclick = () => { muted = !muted; voice.pause(); $("mute").textContent
 $("shout").onclick = async () => {
   const b = $("shout"); let mic;
   try { mic = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { b.hidden = true; return; }
-  voice.pause(); b.disabled = true; b.textContent = "Listening…";
+  voice.pause(); b.disabled = true; b.textContent = "Now! Shout “You cheated!”";
   const rec = new MediaRecorder(mic), parts = [];
   rec.ondataavailable = e => parts.push(e.data);
   rec.onstop = async () => {
     mic.getTracks().forEach(t => t.stop());
     const r = await fetch(`/api/listen?${new URLSearchParams(seat)}`, { method: "POST", headers: { "Content-Type": rec.mimeType }, body: new Blob(parts) }).then(r => r.json()).catch(() => ({}));
-    b.textContent = "Shout it"; b.disabled = state.phase !== "you";
-    if (!r.accused) { $("bubble").textContent = r.heard ? `"${r.heard}"? That's not an accusation.` : "Speak up. I can't hear you."; $("bubble").hidden = false; }
+    b.textContent = "Or shout “You cheated!”"; b.disabled = state.phase !== "you";
+    if (!r.accused) { $("bubble").textContent = r.heard ? `"${r.heard}"? That's not an accusation. The words are "you cheated".` : "Speak up. I can't hear you."; $("bubble").hidden = false; }
   };
   rec.start(); setTimeout(() => rec.stop(), 2500);
 };
