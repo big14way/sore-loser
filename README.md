@@ -1,12 +1,22 @@
 # Sore Loser
 
-Sore Loser plays four in a row against you and rewinds the computer the board runs on when he hates your move.
+Sore Loser is an agent on a Fly Sprite who plays four in a row against you, and when he hates your move he rewinds the computer the board runs on.
 
 **[Play him now](https://sl-brain-cannn.sprites.app)**. No login. Turn the sound on.
 
 ![One cheat: your disc lands, the lights go out, your disc is gone, and the receipt shows how](docs/one-cheat.png)
 
 *Top left: you drop a yellow disc. Top right: "power cut". Bottom left: your disc is gone and his last one has moved. Bottom right: you accuse him, and the receipt prints.*
+
+## For judges
+
+| Hack-mas asks for | Where to look |
+| - | - |
+| An agent that runs on a Sprite | [Play him](https://sl-brain-cannn.sprites.app). He runs on one Sprite and controls two others. After every move you make he judges the board and decides whether to play on or rewind it. No person is involved |
+| At least one connector | Deepgram, for his voice and for hearing you shout. See [What runs where](#what-runs-where) |
+| Built during Hack-mas | First commit on 27 December 2026 |
+| A demo | The link above, with nothing to install or connect. The first cheat comes by your third disc |
+| Proof that the cheat is real | The receipt in the game, and [six measured rewinds](#measured-on-the-live-sprites) |
 
 ## Try it in one minute
 
@@ -88,6 +98,7 @@ For his voice, add a Deepgram connector in the Fly dashboard and allow the label
 ## Limits
 
 - Two players at a time. A third is told how long to wait.
-- His lines are written in advance, and he picks one to fit the moment.
+- There is no language model in him. He chooses moves and cheats by searching ahead on the board, and his lines are written in advance and picked to fit the moment.
+- The code was written with Claude Code.
 - His voice stops after 40,000 letters or 300 shouts in a day, to protect the credit it runs on. He then carries on in text.
 - He keeps your first name and results on his disk. A shout is sent to Deepgram to be turned into words, and the game does not keep the recording.
