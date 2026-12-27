@@ -2,7 +2,7 @@
 
 Sore Loser is an agent on a Fly Sprite who plays four in a row against you, and when he hates your move he rewinds the computer the board runs on.
 
-**[Play him now](https://sl-brain-cannn.sprites.app)**. No login. Turn the sound on.
+**[Play him now](https://sl-brain-cannn.sprites.app)**. No login. Turn the sound on. Or **[watch the two-minute demo](https://x.com/Big14teru/status/2137138570192208118)**.
 
 ![One cheat: your disc lands, the lights go out, your disc is gone, and the receipt shows how](docs/one-cheat.png)
 
@@ -16,6 +16,7 @@ Sore Loser is an agent on a Fly Sprite who plays four in a row against you, and 
 | At least one connector | Two. Gemini is his mind. Deepgram is his voice and his ears. Neither key is ever on a Sprite. See [What runs where](#what-runs-where) |
 | Built during Hack-mas | First commit on 27 December 2026 |
 | A demo | The link above, with nothing to install or connect. The first cheat comes by your third disc |
+| A post with a short demo | [On X, tagging @flydotio](https://x.com/Big14teru/status/2137138570192208118) |
 | Proof that the cheat is real | The receipt in the game, and [ten measured rewinds](#measured-on-the-live-sprites) |
 
 ## Try it in one minute
