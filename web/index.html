@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sore Loser</title>
+<meta name="description" content="Four in a row against a computer who hates losing so much that he rewinds it. Catch him twice and you win.">
+<link rel="icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&family=Cutive+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-phase="door">
+<div class="wall" aria-hidden="true"><i class="frame a"></i><i class="frame b"></i></div>
+<div class="lamp" aria-hidden="true"></div>
+
+<main>
+  <section class="him">
+    <svg id="face" viewBox="0 0 360 270" role="img" aria-label="Sore Loser, an old computer with a face">
+      <g class="body">
+        <path d="M150 232h60l14 34H136z" fill="#a89468"/>
+        <rect x="40" y="14" width="280" height="222" rx="26" fill="#d9c798"/>
+        <rect x="40" y="200" width="280" height="36" rx="18" fill="#bfab7a"/>
+        <rect x="62" y="34" width="236" height="162" rx="24" fill="#2a2a20"/>
+        <circle cx="284" cy="216" r="6" class="power"/>
+        <path d="M70 212h54M70 221h54" stroke="#8d7b50" stroke-width="4" stroke-linecap="round"/>
+        <path d="M108 30c20-10 60 6 92-3" stroke="#e8dbb4" stroke-width="5" fill="none" stroke-linecap="round"/>
+      </g>
+      <rect class="screen" x="70" y="42" width="220" height="146" rx="18"/>
+      <g class="glow" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="9">
+        <g class="eyes"><circle class="eye" cx="132" cy="104" r="17"/><circle class="eye" cx="228" cy="104" r="17"/>
+          <circle class="pupil" cx="132" cy="104" r="7"/><circle class="pupil" cx="228" cy="104" r="7"/></g>
+        <path id="browL"/><path id="browR"/><path id="mouth"/>
+      </g>
+      <g class="glare"><path d="M84 60q8-8 40-8" stroke="#fff" stroke-opacity=".25" stroke-width="7" fill="none" stroke-linecap="round"/></g>
+    </svg>
+    <p class="bubble" id="bubble" aria-live="polite" hidden></p>
+  </section>
+
+  <section class="table">
+    <div class="board" id="board" role="group" aria-label="The board"></div>
+    <div class="legs" aria-hidden="true"></div>
+  </section>
+
+  <section class="controls" id="controls" hidden>
+    <p id="turn" class="turn"></p>
+    <button id="accuse" class="accuse">You cheated!</button>
+    <button id="shout" class="shout" hidden>Shout it</button>
+    <p class="strikes" id="strikes" aria-label="Times caught"></p>
+  </section>
+</main>
+
+<button id="mute" class="mute" aria-pressed="false">Sound on</button>
+
+<dialog id="door" class="door">
+  <h1>Sore Loser</h1>
+  <p class="pitch">Four in a row against a computer who hates losing so much that he rewinds it.</p>
+  <ul>
+    <li>Watch the board. When the lights flicker, something may have changed.</li>
+    <li>Catch him cheating twice and you win.</li>
+    <li>Accuse him wrongly and he takes a free turn.</li>
+  </ul>
+  <form id="sit"><label for="name">Your first name</label>
+    <div><input id="name" maxlength="16" autocomplete="given-name" required><button>Sit down</button></div>
+    <p class="note" id="note">He remembers your name and your results for next time.</p></form>
+</dialog>
+
+<dialog id="receipt" class="receipt"><div id="paper"></div><button id="closeReceipt">Back to the game</button></dialog>
+<dialog id="end" class="door"><h2 id="endTitle"></h2><p id="endText"></p><div id="missed"></div>
+  <div class="row"><button id="again">Play him again</button></div></dialog>
+<script src="app.js" type="module"></script>
+</body>
+</html>

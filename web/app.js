@@ -1,0 +1,179 @@
+const $ = id => document.getElementById(id);
+const COLS = 7, ROWS = 6;
+let seat = null, state = { moves: [], phase: "door" }, feed = null, muted = false, hasVoice = false, player;
+try { player = localStorage.player ||= crypto.randomUUID(); $("name").value = localStorage.name || ""; }
+catch { player = crypto.randomUUID(); }
+
+/* ---- his face ---- */
+const FACES = {
+  smug:     ["M108 74l46 8", "M206 76q22-16 46-6", "M150 154q34 14 62-10"],
+  grumpy:   ["M108 72l46 16", "M206 88l46-16", "M146 160q34-16 68 0"],
+  worried:  ["M108 84l44-16", "M208 68l44 16", "M146 156q9-12 17 0t17 0 17 0 17 0"],
+  innocent: ["M108 66q22-12 46-2", "M206 64q24-10 46 2", "M164 152q16 14 32 0"],
+  caught:   ["M108 62q22-14 46 0", "M206 62q24-14 46 0", "M162 154a18 14 0 1 0 36 0a18 14 0 1 0-36 0"],
+  furious:  ["M106 66l50 26", "M204 92l50-26", "M142 166q38-34 76 0z"],
+  winning:  ["M108 68q22-14 46-2", "M206 66q24-12 46 2", "M140 140q40 48 80 0z"],
+};
+function mood(m) {
+  document.body.dataset.mood = m;
+  const f = FACES[m] || FACES.smug;
+  ["browL", "browR", "mouth"].forEach((id, i) => $(id).setAttribute("d", f[i]));
+}
+function look(dx, dy) { if (state.phase !== "dark") document.querySelectorAll(".pupil").forEach(p => p.style.transform = `translate(${dx}px,${dy}px)`); }
+addEventListener("pointermove", e => look((e.clientX / innerWidth - .5) * 16, (e.clientY / innerHeight - .3) * 9));
+
+/* ---- sound ---- */
+let ctx, voice = new Audio(), hush;
+function tone(freq, len, type = "sine", vol = .15, to = freq) {
+  if (muted || !ctx) return;
+  const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime;
+  o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(to, t + len);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
+  o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + len);
+}
+const clack = () => { tone(420, .07, "triangle", .3, 180); setTimeout(() => tone(300, .06, "triangle", .18, 140), 80); };
+function talk(on) { document.body.classList.toggle("talking", on); }
+function say(line) {
+  mood(line.mood);
+  $("bubble").textContent = line.text; $("bubble").hidden = false;
+  clearTimeout(hush); talk(true);
+  hush = setTimeout(() => talk(false), 600 + line.text.length * 45);
+  voice.pause();
+  if (!hasVoice || muted) return;
+  voice.src = `/voice/${line.voice}.mp3`;
+  voice.onended = () => talk(false);
+  voice.play().catch(() => {});
+}
+
+/* ---- the board ---- */
+for (let c = 0; c < COLS; c++) {
+  const b = document.createElement("button");
+  b.className = "col"; b.disabled = true;
+  b.innerHTML = '<span class="hole"></span>'.repeat(ROWS);
+  b.onclick = () => post("move", { col: c });
+  $("board").append(b);
+}
+function stack(moves) {
+  const g = Array.from({ length: COLS }, () => []);
+  for (const m of moves) if (m.col !== null) g[m.col].push(m.who);
+  return g;
+}
+function draw(next, wasDark) {
+  const old = stack(state.moves), now = stack(next.moves);
+  [...$("board").children].forEach((b, c) => {
+    [...b.children].forEach((h, r) => {
+      const who = now[c][r], had = old[c][r];
+      if (who === had && (h.firstChild || !who)) return;
+      h.innerHTML = who ? `<i class="disc ${who}" style="--fall:${ROWS - r}"></i>` : "";
+      if (who && !wasDark && next.phase !== "dark") { h.firstChild.classList.add(restoring ? "back" : "drop"); if (!restoring) setTimeout(clack, 90 + (ROWS - r) * 50); }
+    });
+    b.disabled = next.phase !== "you" || now[c].length >= ROWS;
+    b.setAttribute("aria-label", `Column ${c + 1}: ${now[c].map(w => w === "you" ? "yours" : "his").join(", ") || "empty"}`);
+  });
+  document.querySelectorAll(".disc.line").forEach(d => d.classList.remove("line"));
+  for (const [c, r] of next.line || []) $("board").children[c].children[r].firstChild?.classList.add("line");
+}
+let restoring = false;
+function show(next) {
+  const wasDark = state.phase === "dark";
+  if (next.phase === "dark" && !wasDark) tone(180, .5, "sawtooth", .12, 30);
+  if (next.phase !== "dark" && wasDark) tone(60, .25, "sawtooth", .08, 130);
+  draw(next, wasDark);
+  state = next; restoring = false;
+  document.body.dataset.phase = next.phase;
+  $("turn").textContent = { you: "Your turn", him: "He's thinking", dark: "Power cut", over: "Game over" }[next.phase];
+  $("accuse").disabled = $("shout").disabled = next.phase !== "you";
+  $("strikes").textContent = `Caught ${next.strikes} of 2`;
+  if (next.phase === "over") setTimeout(finish, 2600);
+}
+
+/* ---- receipts ---- */
+const clock = t => new Date(t * 1000).toLocaleTimeString([], { hour12: false });
+const col = m => `column ${m.col + 1}`;
+function slip(p, title, verdict) {
+  const rows = [
+    [clock(p.saved_at), `He saves the board's computer. Checkpoint ${p.checkpoint}`],
+    [clock(p.his_first.at), `He plays ${col(p.his_first)}`],
+    [clock(p.your_disc.at), `You play ${col(p.your_disc)}`],
+    [clock(p.restored_at), `<span class="hot">He restores the checkpoint.</span> Back in ${p.seconds} s`],
+    ["Discs", `${p.disk_before} on disk before, ${p.disk_after} after`],
+    ["Boot", `${p.boot_before} before, ${p.boot_after} after`],
+    [clock(p.his_second.at), `He plays ${col(p.his_second)} instead`]];
+  return `<div class="slip"><h3>${title}</h3><dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl>${verdict ? `<p>${verdict}</p>` : ""}</div>`;
+}
+function proof(e) {
+  restoring = true;
+  $("paper").innerHTML = slip(e.proof, "You caught him", e.strikes > 1 ? "That's twice. He is out." : "Your disc is back. Catch him once more and you win.");
+  $("receipt").showModal();
+  tone(700, .1, "square", .08); setTimeout(() => tone(1050, .2, "square", .08), 110);
+}
+$("closeReceipt").onclick = () => $("receipt").close();
+
+function finish() {
+  if (state.phase !== "over" || !state.result || $("end").open) return;
+  if ($("receipt").open) return void ($("receipt").onclose = () => { $("receipt").onclose = null; finish(); });
+  const r = state.result, n = r.missed.length;
+  $("endTitle").textContent = r.why === "caught" ? "You caught him twice" : { you: "You beat him", him: "He won", nobody: "Nobody won" }[r.who];
+  $("endText").textContent = r.why === "broken" ? "His computer broke for real this time. Sorry. Please start again."
+    : n ? `He cheated ${n === 1 ? "once" : n + " times"} and you missed it. Here ${n === 1 ? "is the receipt" : "are the receipts"}.`
+    : r.caught ? "Nothing got past you." : "He played it straight, for once.";
+  $("missed").innerHTML = r.missed.map((p, i) => slip(p, n > 1 ? `Cheat ${i + 1} you missed` : "What you missed")).join("");
+  $("end").showModal();
+}
+$("again").onclick = () => { $("end").close(); sit(); };
+
+/* ---- talking to him ---- */
+async function post(what, extra = {}) {
+  if (what !== "sit") document.querySelectorAll(".col").forEach(b => b.disabled = true);
+  const r = await fetch(`/api/${what}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...seat, ...extra }) }).catch(() => null);
+  const body = r ? await r.json().catch(() => ({})) : {};
+  if (r?.status === 404 && what !== "sit") return leave("Your seat was given away. Sit down again to play.");
+  if (!r?.ok && what !== "sit") draw(state, true);
+  return { ok: !!r?.ok, ...body };
+}
+function leave(why) { feed?.close(); seat = null; $("note").textContent = why; if (!$("door").open) $("door").showModal(); }
+async function sit() {
+  $("note").textContent = "Pulling up a chair…";
+  hasVoice = (await fetch("/api/room").then(r => r.json()).catch(() => ({}))).voice;
+  const name = $("name").value.trim();
+  const r = await post("sit", { name, player });
+  if (!r.ok) return leave(r.wait ? `Both tables are taken. Try again in about ${r.wait} seconds.` : "He isn't answering. Try again in a moment.");
+  seat = { game: r.game, token: r.token };
+  $("door").close(); $("controls").hidden = false; $("shout").hidden = !(hasVoice && navigator.mediaDevices && window.MediaRecorder);
+  state = { moves: state.moves, phase: "him" };
+  feed?.close();
+  feed = new EventSource(`/api/events?${new URLSearchParams(seat)}`);
+  let last;
+  feed.onmessage = m => {
+    const e = JSON.parse(m.data);
+    if (e.type === "state") show(e);
+    if (e.type === "say" && last !== e.voice + state.moves.length) { last = e.voice + state.moves.length; say(e); }
+    if (e.type === "proof") proof(e);
+    if (e.type === "left") leave("You sat down somewhere else, so this seat is closed.");
+  };
+  feed.onerror = () => { if (feed.readyState === 2) leave("You lost your seat. Sit down again to play."); };
+}
+$("sit").onsubmit = e => {
+  e.preventDefault();
+  ctx ||= new AudioContext(); voice.play().catch(() => {});
+  try { localStorage.name = $("name").value.trim(); } catch {}
+  sit();
+};
+$("accuse").onclick = () => { $("accuse").disabled = true; post("accuse"); };
+$("mute").onclick = () => { muted = !muted; voice.pause(); $("mute").textContent = muted ? "Sound off" : "Sound on"; $("mute").setAttribute("aria-pressed", muted); };
+$("shout").onclick = async () => {
+  const b = $("shout"); let mic;
+  try { mic = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { b.hidden = true; return; }
+  voice.pause(); b.disabled = true; b.textContent = "Listening…";
+  const rec = new MediaRecorder(mic), parts = [];
+  rec.ondataavailable = e => parts.push(e.data);
+  rec.onstop = async () => {
+    mic.getTracks().forEach(t => t.stop());
+    const r = await fetch(`/api/listen?${new URLSearchParams(seat)}`, { method: "POST", headers: { "Content-Type": rec.mimeType }, body: new Blob(parts) }).then(r => r.json()).catch(() => ({}));
+    b.textContent = "Shout it"; b.disabled = state.phase !== "you";
+    if (!r.accused) { $("bubble").textContent = r.heard ? `"${r.heard}"? That's not an accusation.` : "Speak up. I can't hear you."; $("bubble").hidden = false; }
+  };
+  rec.start(); setTimeout(() => rec.stop(), 2500);
+};
+$("door").oncancel = $("end").oncancel = e => e.preventDefault();
+mood("smug"); $("door").showModal();
