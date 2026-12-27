@@ -70,8 +70,24 @@ class Mind(unittest.TestCase):
         fake_gemini.ANSWER[0] = lambda m, p, f: 429 if m == mind.MODELS[0] else fake_gemini.usual(m, p, f)
         self.assertEqual(mind.decide("board", ["play"])["action"], "play")
         self.assertEqual([m for m, _ in fake_gemini.SEEN], mind.MODELS[:2])
+        self.assertGreater(mind._resting[mind.MODELS[0]], time.time() + 30)
         mind.decide("board", ["play"])
         self.assertEqual(fake_gemini.SEEN[-1][0], mind.MODELS[1])
+
+    def test_a_stalled_answer_is_asked_for_again(self):
+        def stall(m, p, f):
+            if len(fake_gemini.SEEN) < 3:
+                time.sleep(5)
+            return fake_gemini.usual(m, p, f)
+        fake_gemini.ANSWER[0] = stall
+        self.assertEqual(mind.decide("board", ["play"])["action"], "play")
+        self.assertEqual([m for m, _ in fake_gemini.SEEN], [*mind.MODELS, mind.MODELS[0]])
+
+    def test_a_slow_model_is_overtaken(self):
+        fake_gemini.ANSWER[0] = lambda m, p, f: (time.sleep(4) if m == mind.MODELS[0] else None) or fake_gemini.usual(m, p, f)
+        started = time.time()
+        self.assertEqual(mind.decide("board", ["play"])["action"], "play")
+        self.assertLess(time.time() - started, 2.2)
 
     def test_a_broken_or_slow_mind_never_stops_the_game(self):
         for answer in (lambda *a: 500, lambda *a: "not json", lambda *a: {"say": ""}, lambda *a: ["what"], lambda *a: time.sleep(5) or 500):
@@ -119,6 +135,11 @@ class Mind(unittest.TestCase):
             mind._used[m] = mind.DAILY
         self.assertIsNone(mind.decide("board", ["play"]))
         self.assertEqual(fake_gemini.SEEN, [])
+
+    def test_a_confession_is_never_said(self):
+        lines = iter(["Let us restart the turn.", "My processors blinked.", "A moth. Enormous. Your go."])
+        fake_gemini.ANSWER[0] = lambda m, p, f: {"thought": "x", "action": "rewind", "say": next(lines), "mood": "innocent"}
+        self.assertEqual(mind.decide("board", ["rewind"])["text"], "A moth. Enormous. Your go.")
 
     def test_what_he_says_is_cleaned_up(self):
         self.assertEqual(mind.clean('**No.** "Never"\n<b>'), "No. Never b")

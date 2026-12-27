@@ -12,8 +12,8 @@ Sore Loser is an agent on a Fly Sprite who plays four in a row against you, and 
 
 | Hack-mas asks for | Where to look |
 | - | - |
-| An agent that runs on a Sprite | [Play him](https://sl-brain-cannn.sprites.app). He runs on one Sprite and controls two others. After every move you make he judges the board and decides whether to play on or rewind it. No person is involved |
-| At least one connector | Deepgram, for his voice and for hearing you shout. See [What runs where](#what-runs-where) |
+| An agent that runs on a Sprite | [Play him](https://sl-brain-cannn.sprites.app). He runs on one Sprite and controls two others. When there is a choice to make, he decides for himself whether to play fair, bluff or rewind. See [His mind](#his-mind) |
+| At least one connector | Two. Gemini is his mind. Deepgram is his voice and his ears. Neither key is ever on a Sprite. See [What runs where](#what-runs-where) |
 | Built during Hack-mas | First commit on 27 December 2026 |
 | A demo | The link above, with nothing to install or connect. The first cheat comes by your third disc |
 | Proof that the cheat is real | The receipt in the game, and [ten measured rewinds](#measured-on-the-live-sprites) |
@@ -23,10 +23,11 @@ Sore Loser is an agent on a Fly Sprite who plays four in a row against you, and 
 1. Type a first name and sit down. You are yellow and you go first.
 2. Play two or three discs. By your third, the lights go out and come back on.
 3. Look at the board. Your last disc is missing and his has moved.
-4. Press **You cheated!**, or press the other button and shout it.
-5. Read the receipt. Your disc goes back. Catch him a second time and you win.
+4. Ask him about it. Type **Where did my disc go?**, or press **Talk to him** and say it. He will lie.
+5. Press **You cheated!**, or tell him so. The receipt shows what he did and what he was thinking. Your disc goes back.
+6. Catch him a second time and you win.
 
-If you accuse him when he did nothing, he takes a free turn. Some power cuts are bluffs, so look before you shout. If you miss a cheat, he keeps it, and you see the receipt when the game ends.
+If you accuse him when he did nothing, he takes a free turn. Some power cuts are bluffs, so look before you accuse him. Asking "Did you cheat?" is free. Saying "You cheated!" counts. If you miss a cheat, he keeps it, and you see the receipt when the game ends.
 
 ## How he cheats
 
@@ -43,6 +44,25 @@ Putting things right is different. When you catch him, the referee sends the tru
 
 The receipt is made from what happened, not from a script: the checkpoint's name, when it was saved and restored, how long the board took to come back, how many discs were on its disk before and after, and its boot id, which changes because it really did restart.
 
+## His mind
+
+He thinks with Gemini, through a Fly connector ([`brain/mind.py`](brain/mind.py)).
+
+| Moment | What he gets | What he gives back |
+| - | - | - |
+| His turn, when you made a good move, said something or let a cheat go | The board, how bad your move is for him, what has been said, what he has got away with | One action from the ones the game allows (play, bluff, rewind), his private reason, and what he says |
+| You talk to him | The same, and whether he is hiding a rewind | An answer |
+| The game ends | How it went | One sentence about you to keep |
+| You come back | That sentence and your last result | A greeting that brings it up |
+
+What he does not control:
+
+- **The rules.** The game lists what he may do this turn, and any other answer is thrown away. He gets three cheats a game, and the first always comes by your third disc. Your words reach him as talk, so telling him to change the rules does nothing.
+- **Where the discs go.** A small search picks the columns.
+- **Accusations.** The referee compares the board with its own record. He has no say.
+
+A confession or a machine-sounding line is caught before he says it, and he is asked again. If Gemini is slow he is asked again after 0.9 seconds. If nothing usable comes back within a few seconds he uses a line written for him, so the game never waits for long.
+
 ## What runs where
 
 | Sprite | What it does | Ever rewound? |
@@ -56,8 +76,9 @@ Two boards mean two people can play at once, and a rewind on one does not touch 
 | - | - |
 | Checkpoint and restore | The cheat itself |
 | Service grants | He may talk to a board, save it and restore it (`http`, `sprite.checkpoint`, `sprite.restore`). There is no key on his Sprite. When he tried to run a command on a board, stop it, delete it or create a new Sprite, he got a 403 |
-| Deepgram connector | His voice (`/v1/speak`) and your shouting (`/v1/listen`). The key stays in the connector, and the boards cannot use it |
-| Durable disk | He remembers your name and how last time went, and greets you accordingly |
+| Gemini connector | His decisions, his answers and his grudges. Only his Sprite may use it |
+| Deepgram connector | His voice (`/v1/speak`) and hearing you (`/v1/listen`). Only his Sprite may use it |
+| Durable disk | He keeps your name, your results and his grudge about you, and brings them up next time |
 | Sleep and wake | All three Sprites sleep when nobody is playing |
 
 ## Measured on the live Sprites
@@ -74,12 +95,13 @@ The slowest rewind seen in a real game so far took 3.8 s. Every receipt prints i
 
 ## Run it yourself
 
-On a laptop you need only Python 3. Folders stand in for Sprites, and he has no voice. Press Ctrl-C to stop.
+On a laptop you need only Python 3. Folders stand in for Sprites, and he has no voice and only his written lines. Press Ctrl-C to stop.
 
 ```sh
 git clone https://github.com/big14way/sore-loser && cd sore-loser
 SL_LOCAL=1 python3 brain/server.py     # then open http://localhost:8080
 python3 tests/test_game.py             # plays 25 full games, checking the board after each one
+python3 tests/test_mind.py             # checks what his mind can and cannot do, with a stand-in for Gemini
 ```
 
 On Fly you need [flyctl](https://fly.io/docs/flyctl/install/) and three free Sprites:
@@ -90,19 +112,20 @@ FLY_ORG=personal ./deploy.sh sl-brain sl-board sl-board-2
 fly sprites config update sl-brain -o personal --url-auth public
 ```
 
-For his voice, add a Deepgram connector in the Fly dashboard and allow the label `sl-brain`. Without it he plays in text.
+In the Fly dashboard, add a Gemini connector for his mind and a Deepgram connector for his voice, and allow only the name `sl-brain`. He plays without either, with written lines and in text.
 
 ## Where to look
 
 - [`brain/game.py`](brain/game.py): when he cheats, how, and the referee who can prove it
+- [`brain/mind.py`](brain/mind.py): how he decides and what he may say
 - [`brain/sprites.py`](brain/sprites.py): saving and restoring a board
-- [`brain/lines.py`](brain/lines.py): everything he says
+- [`brain/lines.py`](brain/lines.py): the lines written for him
 - [`board/board.py`](board/board.py): the honest board
 
 ## Limits
 
 - Two players at a time. A third is told how long to wait.
-- There is no language model in him. He chooses moves and cheats by searching ahead on the board, and his lines are written in advance and picked to fit the moment.
+- He runs on Gemini's free plan, which is sometimes busy. On a busy day more of his lines are the written ones, and a receipt for a cheat he did not think about has no thought on it.
 - The code was written with Claude Code.
 - His voice stops after 40,000 letters or 300 shouts in a day, to protect the credit it runs on. He then carries on in text.
-- He keeps your first name and results on his disk. A shout is sent to Deepgram to be turned into words, and the game does not keep the recording.
+- He keeps your first name and results on his disk. What you say out loud goes to Deepgram to be turned into words, and the recording is not kept. Your words and first name go to Gemini, and on the free plan Google may use them to improve its products. The one sentence he writes about you stays on his disk.

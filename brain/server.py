@@ -177,6 +177,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     TABLES.extend([b, None] for b in sprites.tables())
     port = int(os.environ.get("PORT", "8080"))
+    mind.gateway()                       # find his mind before anyone sits down
     threading.Thread(target=voice.rehearse, args=(script_for(),), daemon=True).start()
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     server.daemon_threads = True

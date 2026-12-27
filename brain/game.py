@@ -232,7 +232,8 @@ class Game:
         if choices == ["rewind"]:                 # no choice to make, so he thinks of an excuse in the dark
             return self.cheat(how, THINKING.submit(mind.decide, self.table(how), choices, 7))
         talked = self.said and self.said[-1][0] == "Player"
-        plan = mind.decide(self.table(how), choices) if how or talked or self.missed_now else None
+        next_col = engine.choose(self.moves) if not over else None
+        plan = mind.decide(self.table(how), choices, column=next_col) if how or talked or self.missed_now else None
         do = plan["action"] if plan else self.on_instinct(how, choices)
         if do == "rewind":
             return self.cheat(how, plan)
@@ -247,7 +248,7 @@ class Game:
         self.missed_now = False
         self.save_first()
         pause(0.9)
-        view = self.place("him", engine.choose(self.moves))
+        view = self.place("him", next_col)
         if view["winner"] or view["full"]:
             return self.finish(view)
         if do == "bluff":
