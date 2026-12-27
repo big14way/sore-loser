@@ -25,7 +25,7 @@ He does what anyone does in a video game they hate losing: he saves before his t
 1. Before each of his turns he takes a checkpoint of the board's Sprite.
 2. He plays. You answer.
 3. If he hates your answer, he restores the checkpoint. The board's computer restarts from the older disk, so his disc and yours were never played.
-4. He takes his turn again, this time knowing what you were going to do.
+4. He takes his turn again in a different column, after looking further ahead than he does when he plays fair.
 
 The board has no undo button and no idea that this happened. Its program knows the rules of four in a row and writes one file. The file goes back because the disk goes back.
 
