@@ -7,6 +7,10 @@ body{background:var(--wall2);color:var(--paper);font:600 17px/1.4 Nunito,system-
 .frame:before{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font:400 17px/1.15 "Lilita One",sans-serif;color:#4a3a22;white-space:pre}
 .frame.a{left:4vw;transform:rotate(-3deg)}.frame.a:before{content:"Best player\A every year\A (voted by me)"}
 .frame.b{right:3vw;transform:rotate(4deg)}.frame.b:before{content:"Never lost\A a game\A I remember"}
+.study{position:fixed;left:3vw;top:calc(12vh + 140px);width:min(230px,20vw);margin:0;padding:14px 16px;background:#fffdf5;color:#222;font:14px/1.4 "Cutive Mono",monospace;transform:rotate(1.5deg);box-shadow:0 6px 0 #0003;z-index:0}
+.study[hidden]{display:none}.study b{display:block;font:400 18px/1.15 "Lilita One",sans-serif;margin-bottom:6px}.study q{font-weight:700}.study a{color:#b3220f;font-weight:700}
+.study.new{animation:pin .5s}@keyframes pin{from{transform:translateY(-30px) rotate(-6deg);opacity:0}}
+@media(max-width:900px){.study{left:12px;top:12px;width:auto;padding:8px 12px;font-size:0;transform:none;z-index:3;border-radius:8px}.study b{display:inline;font-size:14px;margin:0 8px 0 0}.study q{display:none}.study a{font-size:12px}.study.new{animation:none}}
 .lamp{position:fixed;inset:0;background:radial-gradient(ellipse 60vw 85vh at 50% 32%,#ffe9a855,transparent 70%);pointer-events:none}
 main{position:relative;height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
 .him{position:relative;width:min(300px,34vh);margin-bottom:calc(var(--cell)*-.35);transition:transform .25s}

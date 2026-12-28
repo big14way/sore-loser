@@ -1,5 +1,5 @@
 """Everything he says. {name} is the player."""
-import random
+import random, re
 
 LINES = {
     "hello_new": [
@@ -77,17 +77,35 @@ LINES = {
 }
 
 
+# What an excuse can blame, and the words that give it away.
+BLAME = {"the weather": r"weather|storm|thunder|lightning|\bwind\b", "a sneeze": r"sneez\w*|achoo", "someone at the door": r"\bdoor\b|doorbell", "a moth": r"\bmoths?\b",
+         "the neighbours": r"neighbou?rs?", "soup": r"\bsoup\b", "your bad knee": r"\bknees?\b", "a draught": r"draught|draft", "the moon": r"\bmoon\b", "your birthday": r"birthday",
+         "a very small earthquake": r"earthquake|tremor", "the cat": r"\bcats?\b", "the electricity bill": r"electric\w*|\bbills?\b", "a bus going past": r"\bbus\b", "your mother": r"mother|\bmum\b",
+         "the biscuit tin": r"biscuits?|\btin\b", "a ghost": r"ghosts?|haunted", "the landlord": r"landlord", "a yawn": r"yawn\w*", "old age": r"old age|\bmy age\b", "the lamp": r"\blamps?\b", "Tuesdays": r"tuesdays?",
+         "the wiring": r"wiring|\bcables?\b", "a blink": r"blink\w*"}
+
+
+def blamed(text):
+    return {thing for thing, clue in BLAME.items() if re.search(clue, text, re.I)}
+
+
+def used_up(text, failed):
+    """Has he already been caught with this excuse, or with one that blames the same thing?"""
+    return any(text.lower() == f.lower() or blamed(text) & blamed(f) for f in failed)
+
+
 class Script:
     """Picks lines without repeating one until the rest have been used."""
 
     def __init__(self, name):
         self.name, self.used = name, {}
 
-    def pick(self, kind):
+    def pick(self, kind, failed=()):
         used = self.used.setdefault(kind, set())
         if len(used) == len(LINES[kind]):
             used.clear()
-        i = random.choice([i for i in range(len(LINES[kind])) if i not in used])
+        left = [i for i in range(len(LINES[kind])) if i not in used]
+        i = random.choice([i for i in left if not used_up(LINES[kind][i][1], failed)] or left)
         used.add(i)
         mood, text = LINES[kind][i]
         return {"kind": kind, "mood": mood, "text": text.replace("{name}", self.name)}

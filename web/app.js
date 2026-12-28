@@ -100,6 +100,7 @@ function slip(p, title, verdict) {
     ["Discs", `${p.disk_before} on disk before, ${p.disk_after} after`],
     ["Boot", `${p.boot_before} before, ${p.boot_after} after`],
     [clock(p.his_second.at), `He plays ${col(p.his_second)} instead`]];
+  if (p.studied) rows.unshift(["Before", `He reads his old cases in Box: ${p.studied.join(", ")}`]);
   const why = document.createElement("q"); why.textContent = p.thought || "";
   return `<div class="slip"><h3>${title}</h3><dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl>${p.thought ? `<p class="why">What he was thinking: ${why.outerHTML}</p>` : ""}${verdict ? `<p>${verdict}</p>` : ""}</div>`;
 }
@@ -116,6 +117,14 @@ function filed(e) {
   if (!e.case) return p.remove();
   p.textContent = `Filed in Box as case ${e.case}. He can't rewind that. `;
   if (e.url) p.append(Object.assign(document.createElement("a"), { href: e.url, target: "_blank", rel: "noopener", textContent: "Open the case file" }));
+}
+/* He reads his old cases, and you can see which one is on his mind. */
+function study(cases) {
+  const c = cases[0], p = $("study"), b = document.createElement("b"), q = document.createElement("q"), more = cases.length - 1;
+  b.textContent = `He is studying case ${c.case}`; q.textContent = c.excuse;
+  p.replaceChildren(b, " Excuse that failed: ", q, more ? ` He has read ${more} more. ` : " ");
+  if (c.url) p.append(Object.assign(document.createElement("a"), { href: c.url, target: "_blank", rel: "noopener", textContent: "Read it" }));
+  p.hidden = false; p.classList.remove("new"); void p.offsetWidth; p.classList.add("new");
 }
 $("closeReceipt").onclick = () => $("receipt").close();
 
@@ -164,6 +173,7 @@ function listen() {
     if (e.type === "say" && last !== e.voice + state.moves.length) { last = e.voice + state.moves.length; say(e); }
     if (e.type === "proof") proof(e);
     if (e.type === "filed") filed(e);
+    if (e.type === "study") study(e.cases);
     if (e.type === "left") leave("You were away for a while, so your seat was given up. Sit down again to play.");
   };
   feed.onerror = () => { if (feed.readyState === 2) leave("You lost your seat. Sit down again to play."); };

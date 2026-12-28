@@ -60,6 +60,7 @@ class Game:
         self.said = []           # the last few things said across the table
         self.talks, self.answering = 0, False
         self.case = None         # the last receipt filed in the evidence locker
+        self.studied = []        # what he has read in his old cases: number, failed excuse, link
         self.memory = None       # what he remembers about you from before
 
     # --- telling the page -------------------------------------------------
@@ -75,9 +76,19 @@ class Game:
     def show(self):
         self.tell("state", **self.snapshot())
 
+    def failed(self):
+        """Excuses that got him caught, from the evidence locker."""
+        return [c["excuse"] for c in self.studied]
+
+    def study(self):
+        """He reads his old cases before he cheats again."""
+        self.studied = locker.study()
+        if self.studied:
+            self.tell("study", cases=self.studied)
+
     def say(self, kind, own=None):
         """Say his own words if he has any, or a line from the script."""
-        line = {"kind": kind, **own} if own else self.script.pick(kind)
+        line = {"kind": kind, **own} if own else self.script.pick(kind, self.failed())
         self.said.append(("You", line["text"]))
         self.last_line = {**line, "voice": voice.key(line["text"])}
         threading.Thread(target=voice.speak, args=(line["text"],), daemon=True).start()
@@ -89,6 +100,8 @@ class Game:
         q.put({"type": "state", **self.snapshot()})
         if self.last_line:
             q.put({"type": "say", **self.last_line})
+        if self.studied:
+            q.put({"type": "study", "cases": self.studied})
         return q
 
     # --- what he knows ----------------------------------------------------
@@ -125,6 +138,9 @@ class Game:
             out.append("You have done nothing wrong since their last turn.")
         if self.case:
             out.append(f"Being caught put case {self.case} in the evidence locker, a folder in Box. You cannot rewind or delete it, and you hate that.")
+        if self.studied:
+            out.append("You have read your old case files. These excuses got you caught, so never use them or blame the same things again:\n" +
+                       "\n".join(f"- case {c['case']}: {json.dumps(c['excuse'])}" for c in self.studied))
         if self.said:
             out.append("Said so far:\n" + "\n".join(f"{'Player' if who == 'Player' else 'Me'}: {text}" for who, text in self.said[-8:]))
         return "\n".join(out)
@@ -153,6 +169,7 @@ class Game:
             own = mind.greeting(self.name, self.history())
         if self.phase != "over":
             self.say(kind, own)
+        threading.Thread(target=self.study, daemon=True).start()
         voice.rehearse(script_for(self.name))
 
     def place(self, who, col):
@@ -233,10 +250,10 @@ class Game:
         if over and choices != ["rewind"]:
             return self.finish(view)
         if choices == ["rewind"]:                 # no choice to make, so he thinks of an excuse in the dark
-            return self.cheat(how, THINKING.submit(mind.decide, self.table(how), choices, 7))
+            return self.cheat(how, THINKING.submit(mind.decide, self.table(how), choices, 7, None, self.failed()))
         talked = self.said and self.said[-1][0] == "Player"
         next_col = engine.choose(self.moves) if not over else None
-        plan = mind.decide(self.table(how), choices, column=next_col) if how or talked or self.missed_now else None
+        plan = mind.decide(self.table(how), choices, column=next_col, failed=self.failed()) if how or talked or self.missed_now else None
         do = plan["action"] if plan else self.on_instinct(how, choices)
         if do == "rewind":
             return self.cheat(how, plan)
@@ -301,6 +318,8 @@ class Game:
             "checkpoint": save["id"], "saved_at": save["at"], "restored_at": at, "seconds": seconds,
             "boot_before": old_boot, "boot_after": view["boot"], "disk_before": len(before), "disk_after": len(before) - 2,
             "before": before, "after": list(self.moves), "your_disc": gone[1], "his_first": gone[0], "his_second": self.moves[-1]}
+        if self.studied:
+            self.pending["studied"] = [c["case"] for c in self.studied]
         if hasattr(plan, "result"):
             plan = plan.result()
         if plan:
@@ -314,6 +333,7 @@ class Game:
         self.phase = "you"
         self.show()
         self.say("excuse_win" if how == "win" else "excuse", plan)
+        self.pending["excuse"] = self.last_line["text"]
 
     # --- talking ----------------------------------------------------------
     def hear(self, words):
@@ -339,7 +359,7 @@ class Game:
 
     def answer(self, table, words, hiding):
         try:
-            own = mind.reply(table, words, hiding)
+            own = mind.reply(table, words, hiding, failed=self.failed())
             if self.phase == "you":
                 self.say("talk", own)
         finally:
@@ -381,6 +401,8 @@ class Game:
         if filed:
             self.case = filed["case"]
         self.tell("filed", **(filed or {"case": None}))
+        if filed and self.phase != "over":
+            self.study()
 
     def after_proof(self, view):
         if view["winner"] or view["full"]:

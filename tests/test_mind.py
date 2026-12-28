@@ -47,6 +47,12 @@ class Mind(unittest.TestCase):
         g.your_move(engine.choose(g.moves, "you", depth=4, slack=0) if col is None else col)
         wait(lambda: g.phase in ("you", "over"))
 
+    def test_an_excuse_that_failed_is_turned_down(self):
+        said = iter(["Blame the cat for that.", "The cat again.", "The cat, honestly."])
+        fake_gemini.ANSWER[0] = lambda m, p, f: {"action": "rewind", "thought": "No.", "mood": "innocent", "say": next(said, "A bus went past. Your turn.")}
+        plan = mind.decide("table", ["rewind"], 6, None, ["It was the cat."])
+        self.assertEqual(plan["text"], "A bus went past. Your turn.")
+
     def cheated(self, g):
         while not g.pending:
             self.assertEqual(g.phase, "you")

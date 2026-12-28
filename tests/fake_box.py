@@ -5,7 +5,7 @@
 import hashlib, json, re, sys, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-FOLDERS, FILES = {}, {}
+FOLDERS, FILES, READS = {}, {}, []
 LINK = ["https://app.box.com/s/abc123"]
 BROKEN = [None]             # set to a status code to make every request fail
 
@@ -21,6 +21,17 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if BROKEN[0]:
             return self.send(BROKEN[0], {})
+        if self.path.startswith("/2.0/folders/77/items?"):
+            names = sorted(FILES, reverse=True)
+            return self.send(200, {"entries": [{"id": n, "name": n} for n in names]})
+        file = re.fullmatch(r"/2\.0/files/([\w.-]+)/content", self.path)
+        if file:
+            READS.append(file[1])
+            data = FILES[file[1]]
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            return self.wfile.write(data)
         if not re.match(r"/2\.0/folders/77\?", self.path):
             return self.send(404, {})
         self.send(200, {"item_collection": {"total_count": len(FILES)}, "shared_link": LINK[0] and {"url": LINK[0]}})

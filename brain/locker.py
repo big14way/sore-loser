@@ -1,7 +1,8 @@
 """The evidence locker: a Box folder, through the Fly connector.
 
 He can rewind a board, but not this. Every time you catch him, the case goes into
-Box as a one-page PDF. The connector lets this Sprite add files and read them, and
+Box as a one-page PDF. Before he cheats again he reads his latest cases, to learn
+which excuses failed. The connector lets this Sprite add files and read them, and
 refuses to delete them or change who can see them, so what is filed stays filed.
 The player's name is never written down here, because the folder can be opened by anyone
 with its link.
@@ -12,7 +13,8 @@ FOLDER = os.environ.get("SL_LOCKER", "Sore Loser evidence locker")
 UPLOAD = "/upload/files/content"
 DAILY = 300                 # cases a day, so strangers can't fill it up
 _gateway, _guard, _filing = [os.environ.get("SL_BOX_URL"), 0.0], threading.Lock(), threading.Lock()   # the setting is for tests
-_folder, _today = {}, {}
+_folder, _today, _read = {}, {}, {}
+STUDIES = 3                 # how many of his latest cases he reads
 
 
 def gateway():
@@ -60,6 +62,28 @@ def look_inside():
     seen = ask(f"/2.0/folders/{folder()}?fields=item_collection,shared_link")
     link = (seen.get("shared_link") or {}).get("url") or ""
     return seen["item_collection"]["total_count"], link if re.fullmatch(r"https://([\w-]+\.)*box\.com/s/\w+", link) else None
+
+
+def study():
+    """Read his latest cases, newest first: [{'case', 'excuse', 'url'}]. Each one is only fetched once."""
+    if not gateway():
+        return []
+    learned = []
+    try:
+        _, link = look_inside()
+        files = ask(f"/2.0/folders/{folder()}/items?fields=name&sort=name&direction=DESC&limit={STUDIES * 3}")["entries"]
+        for f in files:
+            number = re.fullmatch(r"case-(\d+)\.pdf", f["name"])
+            if not number or len(learned) == STUDIES:
+                continue
+            if f["id"] not in _read:
+                with urllib.request.urlopen(f"{_gateway[0]}/2.0/files/{f['id']}/content", timeout=12) as r:
+                    _read[f["id"]] = excuse_in(r.read(200_000))
+            if _read[f["id"]]:
+                learned.append({"case": int(number[1]), "excuse": _read[f["id"]], "url": f"{link}/file/{f['id']}" if link else None})
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        print("locker: could not read:", type(e).__name__, e, flush=True)
+    return learned
 
 
 def put(name, data):
@@ -144,6 +168,24 @@ def wrap(text, width):
     return lines
 
 
+def nameless(text, player):
+    """These pages are public, so nobody is named in them."""
+    if player:
+        text = re.sub(rf"(?<!\w){re.escape(player)}(?!\w)", "my opponent", text, flags=re.I)
+        text = re.sub(r"(^|[.!?] )my opponent", r"\1My opponent", text)
+    return text
+
+
+def excuse_in(page):
+    """The excuse that failed, as filed with the page."""
+    found = re.search(rb"/Subject<FEFF([0-9A-F]+)>", page)
+    return bytes.fromhex(found[1].decode()).decode("utf-16-be", "replace")[:200] if found else None
+
+
+def listed(cases):
+    return f"case {cases[0]}" if len(cases) == 1 else f"cases {', '.join(map(str, cases[:-1]))} and {cases[-1]}"
+
+
 def draw(case, p, player=""):
     """One page: the board before and after, and how it was done."""
     at = lambda t: time.strftime("%H:%M:%S", time.gmtime(t))
@@ -165,24 +207,27 @@ def draw(case, p, player=""):
         hot = "restores" in right
         out += [words(54, y, left, 11, "F1", RED if hot else INK), words(140, y, right, 11, "F1", RED if hot else INK)]
         y -= 19
-    thought = p.get("thought") or ""
-    if player:                                   # his thoughts sometimes name people, and this page is public
-        thought = re.sub(rf"(?<!\w){re.escape(player)}(?!\w)", "my opponent", thought, flags=re.I)
-        thought = re.sub(r"(^|[.!?] )my opponent", r"\1My opponent", thought)
-    if thought:
-        out.append(words(54, y - 22, "What he was thinking", 12, "F2"))
-        for i, line in enumerate(wrap(f'"{thought}"', 72)):
-            out.append(words(54, y - 42 - i * 16, line))
+    thought, excuse = nameless(p.get("thought") or "", player), nameless(p.get("excuse") or "", player)
+    for title, text in (("What he was thinking", thought), ("His excuse, which did not work", excuse)):
+        if text:
+            out.append(words(54, y - 20, title, 12, "F2"))
+            y -= 38
+            for line in wrap(f'"{text}"', 72):
+                out.append(words(54, y, line))
+                y -= 15
+    if p.get("studied"):
+        out.append(words(54, y - 14, f"He had read {listed(p['studied'])} first, to see which excuses had failed.", 10))
     out.append(words(54, 60, "Times are UTC. He can rewind a board. He cannot rewind this file.", 9))
     ink = "\n".join(out).encode("cp1252")
     parts = [b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R]/Count 1>>",
              b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R/F2 6 0 R>>>>>>",
              b"<</Length %d>>stream\n%s\nendstream" % (len(ink), ink),
              b"<</Type/Font/Subtype/Type1/BaseFont/Courier/Encoding/WinAnsiEncoding>>",
-             b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold/Encoding/WinAnsiEncoding>>"]
+             b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold/Encoding/WinAnsiEncoding>>",
+             b"<</Title(Case %d)%s>>" % (case, b"/Subject<FEFF%s>" % excuse.encode("utf-16-be").hex().upper().encode() if excuse else b"")]
     pdf, places = b"%PDF-1.4\n", []
     for n, part in enumerate(parts, 1):
         places.append(len(pdf))
         pdf += b"%d 0 obj\n%s\nendobj\n" % (n, part)
-    table = b"xref\n0 7\n0000000000 65535 f \n" + b"".join(b"%010d 00000 n \n" % o for o in places)
-    return pdf + table + b"trailer<</Size 7/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF\n" % len(pdf)
+    table = b"xref\n0 8\n0000000000 65535 f \n" + b"".join(b"%010d 00000 n \n" % o for o in places)
+    return pdf + table + b"trailer<</Size 8/Root 1 0 R/Info 7 0 R>>\nstartxref\n%d\n%%%%EOF\n" % len(pdf)
