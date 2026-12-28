@@ -35,7 +35,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(409, {"context_info": {"conflicts": [{"id": "77"}]}})
             FOLDERS[name] = "77"
             return self.send(201, {"id": "77"})
-        if self.path != "/upload/2.0/files/content":
+        if self.path != "/upload/files/content":
             return self.send(404, {})
         edge = self.headers["Content-Type"].split("boundary=")[1].encode()
         about, file = body.split(b"--" + edge)[1:3]

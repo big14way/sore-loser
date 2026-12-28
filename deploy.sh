@@ -29,5 +29,5 @@ for service in http sprite.checkpoint sprite.restore; do
 done
 
 send "$brain" "brain web tests"
-serve "$brain" env PYTHONUNBUFFERED=1 SL_BOARDS="$boards" python3 /home/sprite/app/brain/server.py
+serve "$brain" env PYTHONUNBUFFERED=1 SL_BOARDS="$boards" SL_LOCKER="${SL_LOCKER:-Sore Loser evidence locker}" python3 /home/sprite/app/brain/server.py
 sp url -o "$FLY_ORG" "$brain"

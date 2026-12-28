@@ -9,7 +9,7 @@ with its link.
 import hashlib, json, os, re, secrets, subprocess, threading, time, urllib.error, urllib.request
 
 FOLDER = os.environ.get("SL_LOCKER", "Sore Loser evidence locker")
-UPLOAD = "/upload/2.0/files/content"
+UPLOAD = "/upload/files/content"
 DAILY = 300                 # cases a day, so strangers can't fill it up
 _gateway, _guard, _filing = [os.environ.get("SL_BOX_URL"), 0.0], threading.Lock(), threading.Lock()   # the setting is for tests
 _folder, _today = {}, {}
