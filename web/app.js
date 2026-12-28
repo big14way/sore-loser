@@ -106,8 +106,16 @@ function slip(p, title, verdict) {
 function proof(e) {
   restoring = true;
   $("paper").innerHTML = slip(e.proof, "You caught him", e.strikes > 1 ? "That's twice. He is out." : "Your disc is back. Catch him once more and you win.");
+  if (e.filing) $("paper").firstChild.insertAdjacentHTML("beforeend", `<p id="filed">Filing it in the evidence locker…</p>`);
   $("receipt").showModal();
   tone(700, .1, "square", .08); setTimeout(() => tone(1050, .2, "square", .08), 110);
+}
+function filed(e) {
+  const p = $("filed");
+  if (!p) return;
+  if (!e.case) return p.remove();
+  p.textContent = `Filed in Box as case ${e.case}. He can't rewind that. `;
+  if (e.url) p.append(Object.assign(document.createElement("a"), { href: e.url, target: "_blank", rel: "noopener", textContent: "Open the case file" }));
 }
 $("closeReceipt").onclick = () => $("receipt").close();
 
@@ -155,6 +163,7 @@ function listen() {
     if (e.type === "state") show(e);
     if (e.type === "say" && last !== e.voice + state.moves.length) { last = e.voice + state.moves.length; say(e); }
     if (e.type === "proof") proof(e);
+    if (e.type === "filed") filed(e);
     if (e.type === "left") leave("You were away for a while, so your seat was given up. Sit down again to play.");
   };
   feed.onerror = () => { if (feed.readyState === 2) leave("You lost your seat. Sit down again to play."); };

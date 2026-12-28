@@ -4,7 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import mind, sprites, voice
+import locker, mind, sprites, voice
 from game import Game
 from lines import script_for
 
@@ -80,7 +80,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.events(find(ask.get("game"), ask.get("token")))
             if url.path == "/api/room":
                 return self.reply(200, {"tables": len(TABLES), "busy": sum(busy(g) for _, g in TABLES),
-                                        "voice": bool(voice.gateway()), "mind": bool(mind.gateway())})
+                                        "voice": bool(voice.gateway()), "mind": bool(mind.gateway()), "locker": bool(locker.gateway())})
             m = re.fullmatch(r"/voice/([0-9a-f]{20})\.mp3", url.path)
             if m:
                 return self.sound(m[1])
@@ -178,6 +178,7 @@ def main():
     TABLES.extend([b, None] for b in sprites.tables())
     port = int(os.environ.get("PORT", "8080"))
     mind.gateway()                       # find his mind before anyone sits down
+    locker.gateway()
     threading.Thread(target=voice.rehearse, args=(script_for(),), daemon=True).start()
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     server.daemon_threads = True

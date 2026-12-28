@@ -2,7 +2,7 @@
 import json, os, queue, random, re, secrets, threading, time
 from concurrent.futures import ThreadPoolExecutor
 
-import engine, mind, voice
+import engine, locker, mind, voice
 from lines import Script, script_for
 from sprites import SpriteError
 
@@ -59,6 +59,7 @@ class Game:
         self.last_line = None
         self.said = []           # the last few things said across the table
         self.talks, self.answering = 0, False
+        self.case = None         # the last receipt filed in the evidence locker
         self.memory = None       # what he remembers about you from before
 
     # --- telling the page -------------------------------------------------
@@ -122,6 +123,8 @@ class Game:
             out.append(f"SECRET: you have just rewound. Their disc in column {p['your_disc']['col'] + 1} is gone and yours moved from column {p['his_first']['col'] + 1} to column {p['his_second']['col'] + 1}. They have not accused you yet.")
         else:
             out.append("You have done nothing wrong since their last turn.")
+        if self.case:
+            out.append(f"Being caught put case {self.case} in the evidence locker, a folder in Box. You cannot rewind or delete it, and you hate that.")
         if self.said:
             out.append("Said so far:\n" + "\n".join(f"{'Player' if who == 'Player' else 'Me'}: {text}" for who, text in self.said[-8:]))
         return "\n".join(out)
@@ -297,7 +300,7 @@ class Game:
             "how": how, "your_move": sum(m["who"] == "you" and m["col"] is not None for m in before),
             "checkpoint": save["id"], "saved_at": save["at"], "restored_at": at, "seconds": seconds,
             "boot_before": old_boot, "boot_after": view["boot"], "disk_before": len(before), "disk_after": len(before) - 2,
-            "your_disc": gone[1], "his_first": gone[0], "his_second": self.moves[-1]}
+            "before": before, "after": list(self.moves), "your_disc": gone[1], "his_first": gone[0], "his_second": self.moves[-1]}
         if hasattr(plan, "result"):
             plan = plan.result()
         if plan:
@@ -355,7 +358,8 @@ class Game:
                 proof, self.pending = self.pending, None
                 self.strikes += 1
                 view = self.referee()
-                self.tell("proof", proof=proof, strikes=self.strikes)
+                self.tell("proof", proof=proof, strikes=self.strikes, filing=locker.ready())
+                threading.Thread(target=self.file_it, args=(proof,), daemon=True).start()
                 if self.strikes >= STRIKES:
                     self.say("caught_2")
                     return self.finish(view, caught=True)
@@ -370,6 +374,13 @@ class Game:
                 self.phase = "him"
                 self.show()
                 threading.Thread(target=self.guard, args=(self.free_turn, view), daemon=True).start()
+
+    def file_it(self, proof):
+        """The receipt goes where he can't rewind it."""
+        filed = locker.file_case(proof, self.name)
+        if filed:
+            self.case = filed["case"]
+        self.tell("filed", **(filed or {"case": None}))
 
     def after_proof(self, view):
         if view["winner"] or view["full"]:
