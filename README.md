@@ -47,10 +47,10 @@ The receipt is made from what happened, not from a script: the checkpoint's name
 
 ## The evidence locker
 
-He can rewind a board, but he can't rewind Box. Each time you catch him, his Sprite draws the case as a one-page PDF and files it through the Box connector ([`brain/locker.py`](brain/locker.py)): the board before and after, the times, the checkpoint and what he was thinking. The receipt in the game then links to it. **[Look through the cases](https://app.box.com/s/hpnmjmfbeb4rkqrhg1v104u54xix3ful)**.
+He can rewind a board, but he can't rewind Box. Each time you catch him, his Sprite draws the case as a one-page PDF and files it through the Box connector ([`brain/locker.py`](brain/locker.py)): the board before and after, the times, the checkpoint, what he was thinking and the excuse that didn't work. The receipt in the game then links to it. **[Look through the cases](https://app.box.com/s/hpnmjmfbeb4rkqrhg1v104u54xix3ful)**.
 
 - **He can't destroy it.** The connector lets his Sprite add and read files. When we asked it to delete a case or change who can see the folder, it answered 403 both times.
-- **He knows.** Once a case is filed, his mind is told its number and that he can't get rid of it, so you can ask him about it.
+- **He studies it.** When you sit down, and again after each catch, he reads his three latest cases with an excuse in them. An excuse that blames the same thing as one of those is thrown away before he says it. A note on the wall shows which case he is studying, and the next receipt lists what he had read. [Case 3](https://app.box.com/s/hpnmjmfbeb4rkqrhg1v104u54xix3ful/file/2684890304464) is a blink. In [case 4](https://app.box.com/s/hpnmjmfbeb4rkqrhg1v104u54xix3ful/file/2684882648635), later in the same game, he had read case 3 and blamed a tremor.
 - **It is checked.** The fingerprint Box returns must match the file he sent, or the game doesn't call it filed.
 - **You are not named.** The folder is public, so your name is left out, and taken out of his thoughts.
 - **The game never waits for it.** If Box is slow or down, you play on without a case file.
@@ -89,7 +89,7 @@ Two boards mean two people can play at once, and a rewind on one does not touch 
 | Service grants | He may talk to a board, save it and restore it (`http`, `sprite.checkpoint`, `sprite.restore`). There is no key on his Sprite. When he tried to run a command on a board, stop it, delete it or create a new Sprite, he got a 403 |
 | Gemini connector | His decisions, his answers and his grudges. Only his Sprite may use it |
 | Deepgram connector | His voice (`/v1/speak`) and hearing you (`/v1/listen`). Only his Sprite may use it |
-| Box connector | The evidence locker: making the folder, counting the cases and adding one (`/2.0/folders`, `/upload/files/content`). Only his Sprite may use it |
+| Box connector | The evidence locker: making the folder, adding a case and reading the old ones (`/2.0/folders`, `/2.0/files`, `/upload/files/content`). Only his Sprite may use it |
 | Durable disk | He keeps your name, your results and his grudge about you, and brings them up next time |
 | Sleep and wake | All three Sprites sleep when nobody is playing |
 
@@ -114,7 +114,7 @@ git clone https://github.com/big14way/sore-loser && cd sore-loser
 SL_LOCAL=1 python3 brain/server.py     # then open http://localhost:8080
 python3 tests/test_game.py             # plays 25 full games, checking the board after each one
 python3 tests/test_mind.py             # checks what his mind can and cannot do, with a stand-in for Gemini
-python3 tests/test_locker.py           # checks that every catch is filed and names nobody, with a stand-in for Box
+python3 tests/test_locker.py           # checks that every catch is filed, names nobody and is studied, with a stand-in for Box
 ```
 
 On Fly you need [flyctl](https://fly.io/docs/flyctl/install/) and three free Sprites:
